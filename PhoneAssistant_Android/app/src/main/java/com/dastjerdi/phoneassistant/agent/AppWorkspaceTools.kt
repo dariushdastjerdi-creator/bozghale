@@ -1,6 +1,9 @@
 package com.dastjerdi.phoneassistant.agent
 
 import android.content.Context
+import android.net.Uri
+import androidx.documentfile.provider.DocumentFile
+import com.dastjerdi.phoneassistant.data.WorkspaceAccess
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -11,9 +14,91 @@ import com.dastjerdi.phoneassistant.research.MultiSourceResearchClient
  * grant broad access to shared storage, contacts, messages, or other apps.
  */
 class AppWorkspaceTools(context: Context) {
+    private val context = context.applicationContext
     private val root = File(context.filesDir, "agent-workspace").canonicalFile.apply { mkdirs() }
 
     fun registerInto(registry: AgentToolRegistry) {
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "list_selected_phone_folder",
+                description = "فایل‌ها و پوشه‌های داخل پوشه‌ای را فهرست می‌کند که کاربر صریحاً با انتخاب‌گر اندروید به برنامه داده است.",
+                parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی داخل پوشه انتخاب‌شده؛ خالی برای ریشه"}},"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
+                val directory = resolveDocument(root, arguments.optString("relative_path", ""))
+                require(directory.isDirectory) { "پوشه انتخابی یا مسیر موردنظر در دسترس نیست." }
+                val rows = JSONArray()
+                directory.listFiles().take(200).forEach { file ->
+                    rows.put(JSONObject()
+                        .put("name", file.name ?: "")
+                        .put("type", if (file.isDirectory) "directory" else "file")
+                        .put("size", if (file.isFile) file.length() else JSONObject.NULL))
+                }
+                return AgentToolResult(rows.toString(), verified = true)
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "read_selected_phone_text_file",
+                description = "یک فایل متنی UTF-8 را فقط از پوشه انتخاب‌شده توسط کاربر می‌خواند؛ سقف 256 کیلوبایت.",
+                parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی فایل متنی"}},"required":["relative_path"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
+                val file = resolveDocument(root, arguments.getString("relative_path"))
+                require(file.isFile) { "فایل وجود ندارد یا پوشه است." }
+                require(file.length() in 1..MAX_FILE_BYTES) { "اندازه فایل خارج از محدوده مجاز است." }
+                val bytes = context.contentResolver.openInputStream(file.uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        require(total <= MAX_FILE_BYTES) { "فایل از حد مجاز بزرگ‌تر است." }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                } ?: error("امکان خواندن فایل وجود ندارد.")
+                return AgentToolResult(String(bytes, Charsets.UTF_8), verified = true, JSONObject().put("bytes", bytes.size))
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "create_selected_phone_text_file",
+                description = "فایل متنی جدید را داخل پوشه انتخاب‌شده کاربر می‌سازد؛ فایل موجود را بازنویسی نمی‌کند؛ حداکثر 256 کیلوبایت.",
+                parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی فایل جدید در پوشه انتخاب‌شده"},"content":{"type":"string","description":"محتوای UTF-8 فایل"}},"required":["relative_path","content"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
+                val relativePath = arguments.getString("relative_path")
+                val segments = safeSegments(relativePath)
+                require(segments.last().substringAfterLast('.', "").lowercase() in setOf("txt", "md", "json", "csv", "xml", "html", "css", "js", "kt", "py")) { "پسوند فایل در فهرست مجاز نیست." }
+                val content = arguments.getString("content")
+                val bytes = content.toByteArray(Charsets.UTF_8)
+                require(bytes.size <= MAX_FILE_BYTES) { "محتوای فایل از 256 کیلوبایت بیشتر است." }
+                var parent = root
+                segments.dropLast(1).forEach { segment ->
+                    parent = parent.findFile(segment)?.takeIf { it.isDirectory }
+                        ?: error("پوشه مقصد وجود ندارد: $segment")
+                }
+                val name = segments.last()
+                require(parent.findFile(name) == null) { "فایل از قبل وجود دارد؛ برای جلوگیری از بازنویسی نام دیگری انتخاب کن." }
+                val created = parent.createFile("text/plain", name) ?: error("ساخت فایل در پوشه انتخابی ممکن نشد.")
+                try {
+                    context.contentResolver.openOutputStream(created.uri, "w")?.use { it.write(bytes) }
+                        ?: error("امکان نوشتن فایل وجود ندارد.")
+                } catch (error: Exception) {
+                    created.delete()
+                    throw error
+                }
+                val verified = created.isFile && created.length() == bytes.size.toLong()
+                require(verified) { "فایل ساخته شد اما بررسی اندازه آن موفق نبود." }
+                return AgentToolResult("فایل جدید ساخته شد: $relativePath", verified = true, JSONObject().put("uri", created.uri.toString()).put("bytes", created.length()))
+            }
+        })
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
                 name = "list_workspace",
@@ -94,6 +179,27 @@ class AppWorkspaceTools(context: Context) {
                 return AgentToolResult(content, verified = true, JSONObject().put("bytes", file.length()))
             }
         })
+    }
+
+    private fun selectedTree(): DocumentFile? {
+        val uri = WorkspaceAccess(context).treeUri() ?: return null
+        return DocumentFile.fromTreeUri(context, uri)?.takeIf { it.canRead() }
+    }
+
+    private fun safeSegments(path: String): List<String> {
+        require(path.isNotBlank() && path.length <= 240) { "مسیر نسبی نامعتبر است." }
+        val parts = path.split('/')
+        require(parts.size <= 12 && parts.all { it.isNotBlank() && it != "." && it != ".." && !it.contains('\\\\') }) {
+            "مسیر نسبی نامعتبر است."
+        }
+        return parts
+    }
+
+    private fun resolveDocument(root: DocumentFile, path: String): DocumentFile {
+        if (path.isBlank()) return root
+        return safeSegments(path).fold(root) { parent, segment ->
+            parent.findFile(segment) ?: error("مسیر پیدا نشد: $segment")
+        }
     }
 
     private fun resolve(relativePath: String): File {
