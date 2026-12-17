@@ -165,6 +165,16 @@ class MainActivity : ComponentActivity() {
                             WorkManager.getInstance(this).cancelUniqueWork("task_$id")
                             lifecycleScope.launch { dao.updateTask(id, "لغوشده", "وظیفه به درخواست کاربر لغو شد.") }
                         },
+                        onApprove = { id ->
+                            lifecycleScope.launch {
+                                dao.updateTask(id, "در صف اجرای تأییدشده", "کاربر اجرای عملیات معلق را تأیید کرد.")
+                                val approved = OneTimeWorkRequestBuilder<TaskWorker>()
+                                    .setInputData(workDataOf("task_id" to id, "approved_pending" to true))
+                                    .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                                    .build()
+                                WorkManager.getInstance(this@MainActivity).enqueueUniqueWork("task_$id", ExistingWorkPolicy.REPLACE, approved)
+                            }
+                        },
                         onRetry = { id ->
                             lifecycleScope.launch {
                                 dao.updateTask(id, "در صف", "درخواست اجرای دوباره ثبت شد.")
@@ -254,7 +264,7 @@ private fun AssistantScreen(
                 }
             } else {
                 LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tasks, key = { it.id }) { task -> TaskCard(task, onCancel, onRetry, onExport, onExportPdf) }
+                    items(tasks, key = { it.id }) { task -> TaskCard(task, onCancel, onApprove, onRetry, onExport, onExportPdf) }
                 }
             }
             Text(
@@ -311,7 +321,7 @@ private fun AiSettingsDialog(
 }
 
 @Composable
-private fun TaskCard(task: AssistantTask, onCancel: (String) -> Unit, onRetry: (String) -> Unit, onExport: (AssistantTask, List<TaskStep>) -> Unit, onExportPdf: (AssistantTask, List<TaskStep>) -> Unit) {
+private fun TaskCard(task: AssistantTask, onCancel: (String) -> Unit, onApprove: (String) -> Unit, onRetry: (String) -> Unit, onExport: (AssistantTask, List<TaskStep>) -> Unit, onExportPdf: (AssistantTask, List<TaskStep>) -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val dao = remember { TaskDatabase.get(context).taskDao() }
     val steps by dao.observeSteps(task.id).collectAsState(initial = emptyList())
@@ -324,6 +334,11 @@ private fun TaskCard(task: AssistantTask, onCancel: (String) -> Unit, onRetry: (
                 Text(when (task.priority) { 2 -> "اولویت بالا"; 1 -> "مهم"; else -> "عادی" }, style = MaterialTheme.typography.labelSmall)
             }
             if (task.detail.isNotBlank()) Text(task.detail, style = MaterialTheme.typography.bodySmall)
+            if (task.status == "در انتظار تأیید کاربر") {
+                Button(onClick = { onApprove(task.id) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("تأیید عملیات و ادامه")
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                 TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "بستن مراحل" else "نمایش مراحل") }
                 TextButton(onClick = { onExport(task, steps) }) { Text("گزارش متنی") }
