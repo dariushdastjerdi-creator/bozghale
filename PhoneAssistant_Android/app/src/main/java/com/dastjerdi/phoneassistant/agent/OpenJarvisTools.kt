@@ -71,6 +71,19 @@ class OpenJarvisTools(context: Context) {
     fun registerInto(registry: AgentToolRegistry) {
         if (!config.enabled || config.baseUrl.isBlank() || token.isNullOrBlank()) return
 
+        register(registry, "openjarvis_run_agent_task",
+            "یک درخواست را به عامل چندمرحله‌ای پیکربندی‌شده روی سرور OpenJarvis می‌سپارد. عامل راه دور ممکن است از connectorها و ابزارهای خودش استفاده کند؛ اجرای هر درخواست راه دور نیازمند تأیید کاربر است.",
+            """{"type":"object","properties":{"model":{"type":"string","description":"شناسه مدل از openjarvis_list_models"},"task":{"type":"string","description":"دستور کامل برای عامل راه دور"}},"required":["model","task"],"additionalProperties":false}""",
+            approval = true, method = "POST", path = { "/v1/chat/completions" },
+            body = { a ->
+                JSONObject()
+                    .put("model", a.getString("model"))
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", a.getString("task"))))
+                    .put("temperature", 0.2)
+                    .put("max_tokens", 2048)
+                    .put("stream", false)
+            })
+
         register(registry, "openjarvis_health",
             "وضعیت سلامت سرور OpenJarvis و موتور هوش مصنوعی متصل به آن را بررسی می‌کند.",
             method = "GET", path = { "/health" })
