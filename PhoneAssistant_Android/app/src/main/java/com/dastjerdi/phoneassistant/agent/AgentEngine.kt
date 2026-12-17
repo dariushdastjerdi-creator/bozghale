@@ -22,6 +22,23 @@ class AgentEngine(
     suspend fun run(taskId: String, goal: String): AgentRunReport {
         require(goal.isNotBlank())
         val observations = mutableListOf<AgentObservation>()
+        val saved = checkpoints.load(taskId)
+        if (saved != null && saved.optString("goal") == goal) {
+            val rows = saved.optJSONArray("observations")
+            if (rows != null) {
+                for (index in 0 until rows.length()) {
+                    val row = rows.optJSONObject(index) ?: continue
+                    observations += AgentObservation(
+                        step = row.optInt("step"),
+                        toolName = row.optString("tool"),
+                        arguments = row.optJSONObject("arguments") ?: JSONObject(),
+                        output = row.optString("output"),
+                        verified = row.optBoolean("verified"),
+                        error = row.optString("error").takeIf { it.isNotBlank() && it != "null" }
+                    )
+                }
+            }
+        }
         for (step in 1..maxSteps) {
             val decision = try {
                 brain.decide(goal, observations.toList())
