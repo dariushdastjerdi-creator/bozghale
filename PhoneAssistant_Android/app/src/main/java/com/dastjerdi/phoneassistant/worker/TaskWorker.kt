@@ -62,12 +62,16 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                             }.ifEmpty { listOf("تحلیل و پاسخ عامل هوشمند") } + "پاسخ نهایی عامل"
                         }
                         AgentRunStatus.AWAITING_APPROVAL -> {
-                            aiFallbackNote = "عامل برای اجرای ابزار ${report.pendingTool} به تأیید کاربر نیاز دارد؛ این نسخه هنوز رابط تأیید و ادامه را ارائه نمی‌کند."
-                            createLocalPlan(task.instruction)
+                            val detail = "عامل برای اجرای ابزار ${report.pendingTool} متوقف شد. نقطه بازیابی ذخیره شده است؛ تا زمان ساخت رابط تأیید، هیچ عملیات معلقی اجرا نمی‌شود."
+                            dao.updateTask(taskId, "در انتظار تأیید کاربر", detail)
+                            TaskNotifier.show(applicationContext, taskId, "تأیید کاربر لازم است", detail, false)
+                            return@withContext Result.success()
                         }
                         AgentRunStatus.STEP_LIMIT -> {
-                            aiFallbackNote = report.error ?: "عامل به سقف مراحل رسید؛ نقطه بازیابی ذخیره شده است."
-                            report.observations.map { "اجرای ابزار: ${it.toolName}" }.ifEmpty { createLocalPlan(task.instruction) }
+                            val detail = report.error ?: "عامل به سقف مراحل رسید؛ نقطه بازیابی ذخیره شده است."
+                            dao.updateTask(taskId, "نیازمند ادامه", detail)
+                            TaskNotifier.show(applicationContext, taskId, "وظیفه نیازمند ادامه است", detail, false)
+                            return@withContext Result.success()
                         }
                         AgentRunStatus.FAILED -> {
                             aiFallbackNote = "اجرای عامل هوشمند ناموفق بود: ${report.error ?: "خطای نامشخص"}."
@@ -128,6 +132,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         isAttachmentStep -> "انجام‌شده"
                         isResearchStep && researchResults.isNotEmpty() -> "انجام‌شده"
                         isResearchStep -> "ناموفق"
+                        onlineAiUsed -> "انجام‌شده"
                         index == 0 -> "آماده"
                         else -> "در انتظار"
                     },
