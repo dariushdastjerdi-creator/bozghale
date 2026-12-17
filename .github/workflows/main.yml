@@ -1,6 +1,10 @@
 
 name: Build Bozghale Android APK
 
+concurrency:
+  group: bozghale-android-build
+  cancel-in-progress: true
+
 on:
   workflow_dispatch:
   push:
