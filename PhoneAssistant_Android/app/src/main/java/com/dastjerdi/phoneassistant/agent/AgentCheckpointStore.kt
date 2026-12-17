@@ -85,5 +85,5 @@ class AgentCheckpointStore(context: Context) {
         return generator.generateKey()
     }
 
-    companion object { private const val MAX_CHECKPOINT_BYTES = 512 * 1024L }
+    companion object { private const val MAX_CHECKPOINT_BYTES = 1024 * 1024L }
 }
