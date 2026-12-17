@@ -88,6 +88,7 @@ class AppWorkspaceTools(context: Context) {
                 val existing = parent.findFile(name)
                 if (existing != null) {
                     require(existing.isFile) { "نام مقصد به یک پوشه موجود اشاره می‌کند." }
+                    require(existing.length() <= MAX_FILE_BYTES) { "فایل موجود از حد مجاز بزرگ‌تر است و بازنویسی خودکار آن ایمن نیست." }
                     val existingBytes = context.contentResolver.openInputStream(existing.uri)?.use { it.readBytes() }
                         ?: error("امکان بررسی فایل موجود وجود ندارد.")
                     require(existingBytes.contentEquals(bytes)) { "فایل از قبل وجود دارد و محتوایش متفاوت است؛ برای جلوگیری از بازنویسی، نام دیگری انتخاب کن." }
