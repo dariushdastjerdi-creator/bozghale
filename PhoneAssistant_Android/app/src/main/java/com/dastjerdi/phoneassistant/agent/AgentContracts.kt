@@ -36,6 +36,7 @@ data class AgentRunReport(
     val answer: String = "",
     val observations: List<AgentObservation> = emptyList(),
     val pendingTool: String? = null,
+    val pendingArguments: JSONObject? = null,
     val error: String? = null
 )
 
