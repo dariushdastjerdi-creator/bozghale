@@ -5,7 +5,8 @@ import org.json.JSONObject
 data class AgentToolSpec(
     val name: String,
     val description: String,
-    val requiresApproval: Boolean = false
+    val requiresApproval: Boolean = false,
+    val parametersJson: String = """{"type":"object","properties":{},"additionalProperties":false}"""
 )
 
 data class AgentToolResult(
