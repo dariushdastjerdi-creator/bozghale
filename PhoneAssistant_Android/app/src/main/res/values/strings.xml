@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">بزغاله</string>
+    <string name="phone_control_accessibility_description">کنترل محدود رابط گوشی فقط پس از تأیید جداگانه هر عملیات توسط کاربر.</string>
+</resources>
