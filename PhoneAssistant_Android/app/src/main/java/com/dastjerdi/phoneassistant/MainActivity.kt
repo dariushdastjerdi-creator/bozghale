@@ -102,20 +102,14 @@ class MainActivity : ComponentActivity() {
             appendLine("گزارش وظیفه بزغاله")
             appendLine("تاریخ ثبت: $date")
             appendLine("وضعیت: ${task.status}")
-            appendLine("
-دستور کاربر:
-${task.instruction}")
-            appendLine("
-جزئیات:
-${task.detail}")
-            appendLine("
-مراحل:")
+            appendLine("\nدستور کاربر:\n${task.instruction}")
+            appendLine("\nجزئیات:\n${task.detail}")
+            appendLine("\nمراحل:")
             steps.forEachIndexed { index, step ->
                 appendLine("${index + 1}. ${step.title} — ${step.status}")
                 if (step.detail.isNotBlank()) appendLine("   ${step.detail}")
             }
-            appendLine("
-این گزارش وضعیت واقعی قابلیت‌های فعال برنامه را منعکس می‌کند.")
+            appendLine("\nاین گزارش وضعیت واقعی قابلیت‌های فعال برنامه را منعکس می‌کند.")
         }
     }
 
@@ -452,7 +446,7 @@ private fun AiSettingsDialog(
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("نشانی پایه یا کامل API") }, singleLine = true)
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("کلید API این ارائه‌دهنده (خالی = حفظ کلید ذخیره‌شده همین ارائه‌دهنده)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Text("کلید هر ارائه‌دهنده جداگانه و رمزگذاری‌شده روی دستگاه نگهداری می‌شود."), style = MaterialTheme.typography.labelSmall)
+                Text("کلید هر ارائه‌دهنده جداگانه و رمزگذاری‌شده روی دستگاه نگهداری می‌شود.", style = MaterialTheme.typography.labelSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("اجازه می‌دهم متن دستورها برای پردازش به سرویس ثالث ارسال شود.", style = MaterialTheme.typography.bodySmall)
