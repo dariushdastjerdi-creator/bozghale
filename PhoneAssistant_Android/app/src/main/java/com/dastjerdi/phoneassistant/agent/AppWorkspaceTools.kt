@@ -12,12 +12,13 @@ import com.dastjerdi.phoneassistant.research.MultiSourceResearchClient
  * Agent tools scoped to the app-private workspace and the single SAF tree explicitly
  * selected by the user. No broad shared-storage, contacts, messages, or other-app access.
  */
-class AppWorkspaceTools(context: Context) {
+class AppWorkspaceTools(context: Context, private val allowFileContents: Boolean) {
     private val context = context.applicationContext
     private val root = File(context.filesDir, "agent-workspace").canonicalFile.apply { mkdirs() }
 
     fun registerInto(registry: AgentToolRegistry) {
-        registry.register(object : AgentTool {
+        if (allowFileContents) {
+            registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
                 name = "list_selected_phone_folder",
                 description = "فایل‌ها و پوشه‌های داخل پوشه‌ای را فهرست می‌کند که کاربر صریحاً با انتخاب‌گر اندروید به برنامه داده است.",
@@ -64,6 +65,7 @@ class AppWorkspaceTools(context: Context) {
                 return AgentToolResult(String(bytes, Charsets.UTF_8), verified = true, JSONObject().put("bytes", bytes.size))
             }
         })
+        }
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
                 name = "create_selected_phone_text_file",
@@ -154,9 +156,10 @@ class AppWorkspaceTools(context: Context) {
                 return AgentToolResult("فایل حذف شد: $name", verified = true)
             }
         })
-        registry.register(object : AgentTool {
-            override val spec = AgentToolSpec(
-                name = "list_workspace",
+        if (allowFileContents) {
+            registry.register(object : AgentTool {
+                override val spec = AgentToolSpec(
+                    name = "list_workspace",
                 description = "فهرست فایل‌ها و پوشه‌های workspace خصوصی برنامه را نمایش می‌دهد.",
                 parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی پوشه؛ خالی برای ریشه"}},"additionalProperties":false}"""
             )
@@ -174,6 +177,7 @@ class AppWorkspaceTools(context: Context) {
                 return AgentToolResult(output.toString(), verified = true)
             }
         })
+        }
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
                 name = "create_workspace_text_file",
@@ -220,9 +224,10 @@ class AppWorkspaceTools(context: Context) {
                 return AgentToolResult(output.toString(), verified = true, JSONObject().put("count", results.size))
             }
         })
-        registry.register(object : AgentTool {
-            override val spec = AgentToolSpec(
-                name = "read_workspace_file",
+        if (allowFileContents) {
+            registry.register(object : AgentTool {
+                override val spec = AgentToolSpec(
+                    name = "read_workspace_file",
                 description = "محتوای متنی یک فایل در workspace خصوصی برنامه را می‌خواند؛ فقط UTF-8 و حداکثر 256 کیلوبایت.",
                 parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی فایل"}},"required":["relative_path"],"additionalProperties":false}"""
             )
@@ -234,6 +239,7 @@ class AppWorkspaceTools(context: Context) {
                 return AgentToolResult(content, verified = true, JSONObject().put("bytes", file.length()))
             }
         })
+        }
     }
 
     private fun selectedTree(): DocumentFile? {
