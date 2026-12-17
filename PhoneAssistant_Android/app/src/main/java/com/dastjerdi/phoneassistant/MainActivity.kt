@@ -53,10 +53,14 @@ class MainActivity : ComponentActivity() {
     private val openWorkspaceFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) {
             val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
-            runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
-            WorkspaceAccess(this).saveTreeUri(uri)
-            selectedWorkspaceTree = uri
-            Toast.makeText(this, "پوشه کاری انتخاب شد؛ دسترسی فقط به همین پوشه داده شده است.", Toast.LENGTH_LONG).show()
+            val persisted = runCatching { contentResolver.takePersistableUriPermission(uri, flags) }.isSuccess
+            if (persisted) {
+                WorkspaceAccess(this).saveTreeUri(uri)
+                selectedWorkspaceTree = uri
+                Toast.makeText(this, "پوشه کاری انتخاب شد؛ دسترسی فقط به همین پوشه داده شده است.", Toast.LENGTH_LONG).show()
+            } else {
+                Toast.makeText(this, "مجوز پایدار پوشه دریافت نشد؛ دوباره پوشه را انتخاب کن.", Toast.LENGTH_LONG).show()
+            }
         }
     }
     private val openTextAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
