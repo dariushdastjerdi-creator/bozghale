@@ -239,67 +239,157 @@ private fun AssistantScreen(
     var instruction by remember { mutableStateOf("") }
     var priority by remember { mutableIntStateOf(1) }
     var showSettings by remember { mutableStateOf(false) }
-    Surface(Modifier.fillMaxSize(), color = Color(0xFF101A17)) {
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("بزغاله", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("دستیار اجرایی شخصی", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = { showSettings = true }) { Text("تنظیمات هوش مصنوعی") }
+    var showTools by remember { mutableStateOf(false) }
+    val bg = Color(0xFF212121)
+    val panel = Color(0xFF2F2F2F)
+    val subtle = Color(0xFF3A3A3A)
+    Surface(Modifier.fillMaxSize(), color = bg) {
+        Column(Modifier.fillMaxSize()) {
+            // ChatGPT-inspired compact app bar.
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Surface(shape = MaterialTheme.shapes.large, color = subtle) {
+                        Text("ب", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp), color = Color.White, style = MaterialTheme.typography.titleMedium)
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("بزغاله", color = Color.White, style = MaterialTheme.typography.titleMedium)
+                        Text("دستیار اجرایی", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { showSettings = true }) { Text("تنظیمات", color = Color(0xFFE5E5E5)) }
+                    TextButton(onClick = { showTools = !showTools }) { Text(if (showTools) "بستن ابزارها" else "ابزارها", color = Color(0xFFE5E5E5)) }
+                }
             }
-            Text(if (aiConfig.consent && aiConfig.hasKey) "اتصال هوش مصنوعی تنظیم شده؛ دستورها فقط با تأیید ذخیره‌شده ارسال می‌شوند." else "حالت فعلی: برنامه‌ریزی محلی؛ اتصال آنلاین هنوز پیکربندی نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF24372E))) {
-                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(if (accessibilityEnabled) "کنترل رابط گوشی فعال است." else "کنترل رابط گوشی هنوز فعال نشده است.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
-                    Text("برای لمس دکمه‌ها، ورود متن و پیمایش در برنامه‌های دیگر، سرویس دسترس‌پذیری را خودت در تنظیمات اندروید فعال کن. هر عمل قبل از اجرا تأیید جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
-                    OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
-                        Text(if (accessibilityEnabled) "مدیریت دسترسی دسترس‌پذیری" else "رفتن به تنظیمات و فعال‌سازی کنترل گوشی")
+            HorizontalDivider(color = Color(0xFF383838))
+            if (showTools) {
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = panel),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(if (accessibilityEnabled) "کنترل رابط گوشی فعال است" else "کنترل رابط گوشی غیرفعال است", color = Color.White, style = MaterialTheme.typography.titleSmall)
+                        Text("برای لمس، ورود متن و پیمایش در برنامه‌های دیگر، سرویس دسترس‌پذیری را خودت در اندروید فعال کن. هر عمل قبل از اجرا تأیید جداگانه می‌خواهد.", color = Color(0xFFB8B8B8), style = MaterialTheme.typography.bodySmall)
+                        OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (accessibilityEnabled) "مدیریت دسترسی گوشی" else "فعال‌سازی کنترل گوشی")
+                        }
+                        OutlinedButton(onClick = onChooseWorkspaceFolder, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (workspaceTreeUri == null) "انتخاب پوشه کاری گوشی" else "تغییر پوشه کاری")
+                        }
+                        Text(if (workspaceTreeUri == null) "پوشه کاری متصل نیست" else "پوشه کاری متصل است", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
                     }
                 }
             }
-            OutlinedTextField(
-                value = instruction,
-                onValueChange = { instruction = it },
-                modifier = Modifier.fillMaxWidth(),
-                label = { Text("چه کاری انجام بدهم؟") },
-                placeholder = { Text("مثلاً: درباره ساخت میز چوبی تحقیق کن و گزارش تهیه کن") },
-                minLines = 3
-            )
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("اولویت")
-                FilterChip(selected = priority == 0, onClick = { priority = 0 }, label = { Text("عادی") })
-                FilterChip(selected = priority == 1, onClick = { priority = 1 }, label = { Text("مهم") })
-                FilterChip(selected = priority == 2, onClick = { priority = 2 }, label = { Text("بالا") })
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onChooseAttachment, modifier = Modifier.weight(1f)) { Text("پیوست TXT / MD / PDF / DOCX") }
-                if (attachmentUri != null) TextButton(onClick = onRemoveAttachment) { Text("حذف پیوست") }
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = onChooseWorkspaceFolder, modifier = Modifier.weight(1f)) { Text(if (workspaceTreeUri == null) "انتخاب پوشه کاری گوشی" else "تغییر پوشه کاری") }
-                Text(if (workspaceTreeUri == null) "بدون دسترسی به پوشه مشترک" else "پوشه کاری متصل است", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-            }
-            if (attachmentUri != null) Text("یک فایل انتخاب شده است؛ متن قابل استخراج در همین گوشی خوانده می‌شود و به سرویس هوش مصنوعی ارسال نخواهد شد.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
-            Button(onClick = { onSubmit(instruction.trim(), priority, attachmentUri?.toString()); instruction = ""; onRemoveAttachment() }, modifier = Modifier.fillMaxWidth(), enabled = instruction.isNotBlank()) {
-                Text("ثبت وظیفه")
-            }
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("مرکز وظایف (${tasks.size})", style = MaterialTheme.typography.titleLarge)
-                Text("نسخه توسعه", color = MaterialTheme.colorScheme.primary)
-            }
-            if (tasks.isEmpty()) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    Text("هنوز وظیفه‌ای ثبت نشده است.", textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            } else {
-                LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(tasks, key = { it.id }) { task -> TaskCard(task, onCancel, onApprove, onReject, onRetry, onExport, onExportPdf) }
+            if (!aiConfig.consent || !aiConfig.hasKey) {
+                Card(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF34312A)),
+                    shape = MaterialTheme.shapes.large
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("برای پاسخ هوشمند، اتصال را در تنظیمات پیکربندی کن.", color = Color(0xFFE7D8B5), style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { showSettings = true }) { Text("تنظیم اتصال") }
+                    }
                 }
             }
-            Text(
-                "کنترل برنامه‌های دیگر فقط با سرویس دسترس‌پذیری فعال‌شده توسط کاربر و تأیید جداگانه هر عمل ممکن است. بزغاله گذرواژه‌ها یا کدهای امنیتی را خودکار وارد نمی‌کند.",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                if (tasks.isEmpty()) {
+                    item {
+                        Column(
+                            Modifier.fillMaxWidth().padding(top = 54.dp, bottom = 36.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Surface(shape = MaterialTheme.shapes.extraLarge, color = subtle) {
+                                Text("ب", modifier = Modifier.padding(horizontal = 22.dp, vertical = 14.dp), color = Color.White, style = MaterialTheme.typography.headlineLarge)
+                            }
+                            Text("چطور می‌تونم کمکت کنم؟", color = Color.White, style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
+                            Text("یک کار را بنویس؛ بزغاله آن را ثبت و در پس‌زمینه پیگیری می‌کند.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                        }
+                    }
+                    item {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SuggestionTile("تحقیق و گزارش", "موضوعی را بررسی کن", Modifier.weight(1f)) { instruction = "درباره یک موضوع تحقیق کن و گزارش تهیه کن: " }
+                            SuggestionTile("مدیریت فایل", "فایل‌ها را سامان بده", Modifier.weight(1f)) { instruction = "فایل‌های پوشه کاری را بررسی و پیشنهاد سامان‌دهی بده؛ پیش از هر حذف یا تغییر تأیید بگیر." }
+                        }
+                    }
+                } else {
+                    item {
+                        Text("گفت‌وگوها و وظایف", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelLarge)
+                    }
+                    items(tasks, key = { it.id }) { task ->
+                        TaskCard(task, onCancel, onApprove, onReject, onRetry, onExport, onExportPdf)
+                    }
+                }
+            }
+            // Composer stays anchored at the bottom, like a conversational assistant.
+            Surface(color = bg, shadowElevation = 8.dp) {
+                Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Card(
+                        Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = panel),
+                        shape = MaterialTheme.shapes.extraLarge
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            OutlinedTextField(
+                                value = instruction,
+                                onValueChange = { instruction = it },
+                                modifier = Modifier.fillMaxWidth(),
+                                placeholder = { Text("پیام خود را برای بزغاله بنویسید…", color = Color(0xFFAAAAAA)) },
+                                minLines = 1,
+                                maxLines = 5,
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedTextColor = Color.White,
+                                    unfocusedTextColor = Color.White,
+                                    cursorColor = Color.White
+                                )
+                            )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    TextButton(onClick = { showTools = !showTools }) { Text("＋ ابزار", color = Color(0xFFDDDDDD)) }
+                                    TextButton(onClick = onChooseAttachment) { Text("پیوست", color = Color(0xFFDDDDDD)) }
+                                    if (attachmentUri != null) TextButton(onClick = onRemoveAttachment) { Text("×", color = Color(0xFFE7B4A8)) }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Box {
+                                        var expanded by remember { mutableStateOf(false) }
+                                        TextButton(onClick = { expanded = true }) { Text(when(priority) { 2 -> "بالا"; 1 -> "مهم"; else -> "عادی" }, color = Color(0xFFCCCCCC)) }
+                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                            DropdownMenuItem(text = { Text("عادی") }, onClick = { priority = 0; expanded = false })
+                                            DropdownMenuItem(text = { Text("مهم") }, onClick = { priority = 1; expanded = false })
+                                            DropdownMenuItem(text = { Text("بالا") }, onClick = { priority = 2; expanded = false })
+                                        }
+                                    }
+                                    Button(
+                                        onClick = { onSubmit(instruction.trim(), priority, attachmentUri?.toString()); instruction = ""; onRemoveAttachment() },
+                                        enabled = instruction.isNotBlank(),
+                                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                        shape = MaterialTheme.shapes.extraLarge
+                                    ) { Text("↑") }
+                                }
+                            }
+                        }
+                    }
+                    Text(
+                        if (attachmentUri != null) "فایل پیوست شده؛ محتوای فایل فقط طبق رضایت تنظیم‌شده پردازش می‌شود." else "بزغاله ممکن است اشتباه کند؛ پیش از عملیات حساس، نتیجه را بررسی کنید.",
+                        Modifier.fillMaxWidth(),
+                        color = Color(0xFF888888),
+                        style = MaterialTheme.typography.labelSmall,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
     if (showSettings) AiSettingsDialog(
@@ -308,6 +398,21 @@ private fun AssistantScreen(
         onSave = { endpoint, model, key, consent, fileContentConsent -> if (onSaveAi(endpoint, model, key, consent, fileContentConsent)) showSettings = false },
         onClearKey = onClearKey
     )
+}
+
+@Composable
+private fun SuggestionTile(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Card(
+        modifier,
+        onClick = onClick,
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF2F2F2F)),
+        shape = MaterialTheme.shapes.large
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(title, color = Color(0xFFEAEAEA), style = MaterialTheme.typography.titleSmall)
+            Text(subtitle, color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
+        }
+    }
 }
 
 @Composable
