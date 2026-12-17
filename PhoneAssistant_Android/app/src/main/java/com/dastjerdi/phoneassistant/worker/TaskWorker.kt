@@ -4,6 +4,11 @@ import android.content.Context
 import android.net.Uri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.workDataOf
+import java.util.concurrent.TimeUnit
 import com.dastjerdi.phoneassistant.agent.AgentEngine
 import com.dastjerdi.phoneassistant.agent.AgentRunStatus
 import com.dastjerdi.phoneassistant.agent.AgentToolRegistry
@@ -29,6 +34,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val taskId = inputData.getString("task_id") ?: return@withContext Result.failure()
         val approvedPending = inputData.getBoolean("approved_pending", false)
+        val continuationCount = inputData.getInt("continuation_count", 0)
         val dao = TaskDatabase.get(applicationContext).taskDao()
         val task = dao.getTask(taskId) ?: return@withContext Result.failure()
         if (isStopped) return@withContext Result.failure()
@@ -62,7 +68,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         brain = OpenAiToolCallingBrain(applicationContext, registry),
                         tools = registry,
                         checkpoints = AgentCheckpointStore(applicationContext),
-                        maxSteps = 12,
+                        maxSteps = 24,
                         maxRetries = 1
                     )
                     val report = engine.run(taskId, task.instruction, approvedPending)
@@ -83,6 +89,28 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                                 "tap_visible_text" -> "متن دقیق عنصر هدف: ${pendingArgs.optString("text")}"
                                 "enter_text_in_focused_field" -> "متن دقیق برای ورود در کادر فعال:\n«${pendingArgs.optString("text")}»"
                                 "scroll_active_screen" -> "جهت پیمایش: ${pendingArgs.optString("direction")}"
+                                "run_phone_workflow" -> {
+                                    val actions = pendingArgs.optJSONArray("actions")
+                                    if (actions == null) "زنجیره عملیات گوشی" else buildString {
+                                        appendLine("این زنجیره با یک تأیید اجرا می‌شود:")
+                                        for (i in 0 until actions.length()) {
+                                            val item = actions.optJSONObject(i) ?: continue
+                                            val action = item.optString("action")
+                                            val detail = when (action) {
+                                                "open_app" -> item.optString("package_name")
+                                                "open_website" -> item.optString("url")
+                                                "tap_text" -> "لمس: " + item.optString("text")
+                                                "tap_view_id" -> "لمس شناسه: " + item.optString("view_id")
+                                                "type_text" -> "ورود متن: " + item.optString("text").take(240)
+                                                "scroll" -> "پیمایش: " + item.optString("direction")
+                                                "wait" -> "مکث: " + item.optInt("milliseconds", 700) + " ms"
+                                                else -> action
+                                            }
+                                            appendLine("${i + 1}. $detail")
+                                        }
+                                    }
+                                }
+                                "open_uncensored_ilm" -> "بازکردن https://uncensored-ilm.vercel.app در مرورگر گوشی"
                                 else -> "جزئیات ابزار در checkpoint خصوصی نگهداری شده است."
                             }
                             val detail = "عامل درخواست اجرای ابزار «${report.pendingTool}» را دارد. $pendingSummary\nبا زدن دکمه تأیید، همین عملیات اجرا می‌شود."
@@ -91,9 +119,25 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                             return@withContext Result.success()
                         }
                         AgentRunStatus.STEP_LIMIT -> {
-                            val detail = report.error ?: "عامل به سقف مراحل رسید؛ نقطه بازیابی ذخیره شده است."
-                            dao.updateTask(taskId, "نیازمند ادامه", detail)
-                            TaskNotifier.show(applicationContext, taskId, "وظیفه نیازمند ادامه است", detail, false)
+                            val detail = report.error ?: "عامل به سقف این نوبت رسید؛ نقطه بازیابی ذخیره شده است."
+                            if (continuationCount < 8) {
+                                val continuation = OneTimeWorkRequestBuilder<TaskWorker>()
+                                    .setInputData(workDataOf("task_id" to taskId, "continuation_count" to continuationCount + 1))
+                                    .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+                                    .build()
+                                WorkManager.getInstance(applicationContext).enqueueUniqueWork(
+                                    "task_${taskId}_auto_continue",
+                                    ExistingWorkPolicy.APPEND_OR_REPLACE,
+                                    continuation
+                                )
+                                val continued = "ادامه خودکار ${continuationCount + 1} از 8 در پس‌زمینه زمان‌بندی شد. نقطه بازیابی حفظ شده است."
+                                dao.updateTask(taskId, "ادامه خودکار در پس‌زمینه", continued)
+                                TaskNotifier.show(applicationContext, taskId, "بزغاله در حال ادامه کار است", continued, true)
+                            } else {
+                                val stopped = "سقف ایمنی ادامه خودکار رسید؛ نقطه بازیابی حفظ شده است. $detail"
+                                dao.updateTask(taskId, "نیازمند ادامه", stopped)
+                                TaskNotifier.show(applicationContext, taskId, "وظیفه نیازمند ادامه است", stopped, false)
+                            }
                             return@withContext Result.success()
                         }
                         AgentRunStatus.FAILED -> {
