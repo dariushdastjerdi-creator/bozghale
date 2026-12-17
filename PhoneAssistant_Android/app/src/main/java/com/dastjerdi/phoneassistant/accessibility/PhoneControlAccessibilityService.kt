@@ -53,6 +53,7 @@ class PhoneControlAccessibilityService : AccessibilityService() {
                 val root = rootInActiveWindow ?: error("صفحه فعال در دسترس نیست.")
                 val focused = findNode(root) { it.isFocused && (it.isEditable || it.className?.toString()?.contains("EditText", true) == true) }
                     ?: error("کادر متنی فعال پیدا نشد؛ ابتدا روی کادر موردنظر بزن.")
+                require(!focused.isPassword) { "برای محافظت از گذرواژه‌ها و کدهای امنیتی، ورود متن در فیلدهای رمز عبور ممنوع است." }
                 val bundle = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
                 require(focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle)) { "برنامه مقصد ورود متن را نپذیرفت." }
                 "متن در کادر فعال وارد شد (0 نویسه)."
