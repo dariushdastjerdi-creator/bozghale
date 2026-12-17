@@ -34,6 +34,7 @@ import androidx.work.workDataOf
 import com.dastjerdi.phoneassistant.agent.AgentCheckpointStore
 import com.dastjerdi.phoneassistant.accessibility.PhoneControlAccessibilityService
 import com.dastjerdi.phoneassistant.data.AssistantSettings
+import com.dastjerdi.phoneassistant.data.SecureVault
 import com.dastjerdi.phoneassistant.data.AiConfig
 import com.dastjerdi.phoneassistant.data.AssistantTask
 import com.dastjerdi.phoneassistant.data.WorkspaceAccess
@@ -427,6 +428,9 @@ private fun AiSettingsDialog(
     var apiKey by remember { mutableStateOf("") }
     var consent by remember(current) { mutableStateOf(current.consent) }
     var fileContentConsent by remember(current) { mutableStateOf(current.fileContentConsent) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var githubToken by remember { mutableStateOf("") }
+    var githubConfigured by remember { mutableStateOf(!SecureVault(context).readGitHubToken().isNullOrBlank()) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("اتصال هوش مصنوعی") },
@@ -451,7 +455,7 @@ private fun AiSettingsDialog(
                     Checkbox(checked = fileContentConsent, onCheckedChange = { fileContentConsent = it })
                     Text("اجازه می‌دهم نام و محتوای فایل‌هایی که عامل از پوشه انتخابی می‌خواند نیز برای پردازش به سرویس هوش مصنوعی ارسال شود.", style = MaterialTheme.typography.bodySmall)
                 }
-                Text("کلید با Android Keystore رمزگذاری می‌شود؛ آن را در چت برای هیچ‌کس نفرست. فقط از کلید و حسابی استفاده کن که مجاز به استفاده از آن هستی؛ محدودیت سنی یا پرداختی سرویس را دور نزن. هزینه و سیاست حریم خصوصی به ارائه‌دهنده بستگی دارد.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider()\n                Text("اتصال GitHub برای خواندن مخزن و ثبت تغییرات", style = MaterialTheme.typography.titleSmall)\n                OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, label = { Text("GitHub fine-grained token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())\n                Text(if (githubConfigured) "توکن GitHub به‌صورت رمزگذاری‌شده روی گوشی ذخیره شده است." else "GitHub هنوز متصل نشده است.", style = MaterialTheme.typography.labelSmall)\n                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                    OutlinedButton(onClick = { if (githubToken.isNotBlank()) { SecureVault(context).saveGitHubToken(githubToken.trim()); githubToken = ""; githubConfigured = true } }, enabled = githubToken.isNotBlank()) { Text("ذخیره توکن GitHub") }\n                    if (githubConfigured) TextButton(onClick = { SecureVault(context).clearGitHubToken(); githubConfigured = false }) { Text("قطع اتصال") }\n                }\n                Text("برای GitHub یک Fine-grained Personal Access Token فقط با دسترسی مخزن موردنیاز بساز. برای خواندن Contents دسترسی Read و برای ثبت فایل/PR دسترسی Contents و Pull requests با Write لازم است. عملیات نوشتن و ساخت PR در هر بار نیازمند تأیید داخل بزغاله است.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n                Text("کلید با Android Keystore رمزگذاری می‌شود؛ آن را در چت برای هیچ‌کس نفرست. فقط از کلید و حسابی استفاده کن که مجاز به استفاده از آن هستی؛ محدودیت سنی یا پرداختی سرویس را دور نزن. هزینه و سیاست حریم خصوصی به ارائه‌دهنده بستگی دارد.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClick = { onSave(endpoint, model, apiKey, consent, fileContentConsent) }) { Text("ذخیره") } },
