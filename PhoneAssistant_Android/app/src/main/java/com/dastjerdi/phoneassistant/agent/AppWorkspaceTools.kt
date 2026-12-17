@@ -101,6 +101,24 @@ class AppWorkspaceTools(context: Context) {
         })
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
+                name = "delete_selected_phone_file",
+                description = "یک فایل مشخص را از پوشه انتخاب‌شده کاربر حذف می‌کند. این عملیات برگشت‌ناپذیر است و حتماً پیش از اجرا تأیید صریح کاربر لازم دارد؛ پوشه‌ها حذف نمی‌شوند.",
+                requiresApproval = true,
+                parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی فایل برای حذف"}},"required":["relative_path"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
+                require(root.canWrite()) { "برای پوشه انتخاب‌شده مجوز نوشتن وجود ندارد." }
+                val file = resolveDocument(root, arguments.getString("relative_path"))
+                require(file.isFile) { "فقط فایل قابل حذف است؛ پوشه یا مسیر نامعتبر پذیرفته نیست." }
+                val name = file.name ?: "فایل"
+                val deleted = file.delete()
+                require(deleted && !file.exists()) { "حذف فایل توسط ارائه‌دهنده ذخیره‌سازی تأیید نشد." }
+                return AgentToolResult("فایل حذف شد: $name", verified = true)
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
                 name = "list_workspace",
                 description = "فهرست فایل‌ها و پوشه‌های workspace خصوصی برنامه را نمایش می‌دهد.",
                 parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی پوشه؛ خالی برای ریشه"}},"additionalProperties":false}"""
