@@ -33,6 +33,46 @@ class PhoneControlAccessibilityService : AccessibilityService() {
 
     private fun executeOnUiThread(action: String, args: org.json.JSONObject): String {
         return when (action) {
+            "describe_active_screen" -> {
+                val root = rootInActiveWindow ?: error("صفحه فعال در دسترس نیست؛ ابتدا برنامه موردنظر را باز کن.")
+                val rows = org.json.JSONArray()
+                val queue = ArrayDeque<AccessibilityNodeInfo>()
+                queue.add(root)
+                var visited = 0
+                while (queue.isNotEmpty() && visited < 250) {
+                    val node = queue.removeFirst()
+                    visited++
+                    val label = (node.text?.toString() ?: node.contentDescription?.toString()).orEmpty().trim()
+                    val viewId = node.viewIdResourceName.orEmpty()
+                    if (label.isNotBlank() || viewId.isNotBlank() || node.isClickable || node.isEditable) {
+                        rows.put(org.json.JSONObject()
+                            .put("text", label.take(180))
+                            .put("view_id", viewId.take(180))
+                            .put("class", node.className?.toString()?.take(100) ?: "")
+                            .put("clickable", node.isClickable)
+                            .put("editable", node.isEditable)
+                            .put("enabled", node.isEnabled))
+                    }
+                    for (index in 0 until node.childCount) node.getChild(index)?.let(queue::addLast)
+                }
+                org.json.JSONObject().put("elements", rows).put("visited_nodes", visited).toString()
+            }
+            "tap_view_id" -> {
+                val viewId = args.getString("view_id").trim()
+                require(viewId.matches(Regex("[A-Za-z0-9_:.]+"))) { "شناسه عنصر نامعتبر است." }
+                val root = rootInActiveWindow ?: error("صفحه فعال در دسترس نیست.")
+                val node = findNode(root) { it.viewIdResourceName == viewId }
+                    ?: error("عنصر با شناسه «$viewId» در صفحه فعال پیدا نشد.")
+                val clickable = generateSequence(node) { it.parent }.take(6).firstOrNull { it.isClickable } ?: node
+                require(clickable.isEnabled && clickable.isClickable) { "عنصر پیدا شد اما قابل لمس یا فعال نیست." }
+                require(clickable.performAction(AccessibilityNodeInfo.ACTION_CLICK)) { "لمس عنصر توسط اندروید پذیرفته نشد." }
+                "درخواست لمس عنصر با شناسه «$viewId» ارسال شد."
+            }
+            "press_back" -> {
+                require(performGlobalAction(GLOBAL_ACTION_BACK)) { "اندروید فرمان بازگشت را نپذیرفت." }
+                "فرمان بازگشت ارسال شد."
+            }
+
             "tap_visible_text" -> {
                 val label = args.getString("text").trim()
                 require(label.isNotBlank() && label.length <= 120) { "متن هدف نامعتبر است." }
