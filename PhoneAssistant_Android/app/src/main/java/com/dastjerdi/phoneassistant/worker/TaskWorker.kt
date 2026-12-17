@@ -75,6 +75,12 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                             return@withContext Result.success()
                         }
                         AgentRunStatus.FAILED -> {
+                            if (report.pendingTool != null) {
+                                val detail = "اجرای ابزار تأییدشده ناموفق بود و عملیات دوباره اجرا نشد. ابزار: ${report.pendingTool}؛ علت: ${report.error ?: "خطای نامشخص"}. برای تلاش دوباره، وظیفه را مجدداً بررسی و تأیید کن."
+                                dao.updateTask(taskId, "خطا", detail)
+                                TaskNotifier.show(applicationContext, taskId, "اجرای عملیات ناموفق بود", detail, false)
+                                return@withContext Result.failure()
+                            }
                             aiFallbackNote = "اجرای عامل هوشمند ناموفق بود: ${report.error ?: "خطای نامشخص"}."
                             createLocalPlan(task.instruction)
                         }
