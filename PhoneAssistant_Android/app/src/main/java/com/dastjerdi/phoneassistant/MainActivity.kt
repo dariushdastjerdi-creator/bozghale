@@ -293,7 +293,7 @@ private fun AssistantScreen(
                         Text(if (accessibilityEnabled) "کنترل رابط گوشی فعال است" else "کنترل رابط گوشی غیرفعال است", color = Color.White, style = MaterialTheme.typography.titleSmall)
                         Text("بزغاله می‌تواند برنامه‌ها را شناسایی کند و زنجیره‌ای از کارهای عادی را با یک تأیید اجرا کند؛ عملیات حساس مثل پرداخت، ارسال و حذف تأیید جداگانه می‌خواهند.", color = Color(0xFFB8B8B8), style = MaterialTheme.typography.bodySmall)
                         val jarvisConfig = OpenJarvisSettings(screenContext).config()
-                        Text(if (jarvisConfig.enabled && jarvisConfig.hasToken) "سرور OpenJarvis متصل و آماده استفاده است" else "سرور OpenJarvis اختیاری است؛ برای عامل‌های چندگانه، حافظه و کانال‌های راه دور به یک سرور HTTPS نیاز دارد.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
+                        Text(if (jarvisConfig.enabled && jarvisConfig.hasToken) "تنظیم اتصال OpenJarvis ذخیره شده است؛ سلامت سرور هنگام اجرای ابزار بررسی می‌شود." else "سرور OpenJarvis اختیاری است؛ برای عامل‌های چندگانه، حافظه و کانال‌های راه دور به یک سرور HTTPS نیاز دارد.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
                         OutlinedButton(onClick = { showOpenJarvisSettings = true }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم اتصال OpenJarvis") }
                         OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
                             Text(if (accessibilityEnabled) "مدیریت دسترسی گوشی" else "فعال‌سازی کنترل گوشی")
