@@ -10,11 +10,12 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "com.dastjerdi.phoneassistant"
+        // Install alongside older builds so signature conflicts cannot block first install.
+        applicationId = "com.dastjerdi.phoneassistant.next"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "0.9.7"
+        versionCode = 17
+        versionName = "0.9.8"
     }
 
     buildFeatures { compose = true }
