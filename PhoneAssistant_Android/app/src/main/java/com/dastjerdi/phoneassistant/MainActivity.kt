@@ -540,6 +540,9 @@ private fun AiSettingsDialog(
     var consent by remember(current) { mutableStateOf(current.consent) }
     var fileContentConsent by remember(current) { mutableStateOf(current.fileContentConsent) }
     val context = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    var connectionTestRunning by remember { mutableStateOf(false) }
+    var connectionTestResult by remember { mutableStateOf<String?>(null) }
     var githubToken by remember { mutableStateOf("") }
     var githubConfigured by remember { mutableStateOf(!SecureVault(context).readGitHubToken().isNullOrBlank()) }
     AlertDialog(
@@ -558,6 +561,30 @@ private fun AiSettingsDialog(
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("کلید API این ارائه‌دهنده (خالی = حفظ کلید ذخیره‌شده همین ارائه‌دهنده)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
                 Text("کلید هر ارائه‌دهنده جداگانه و رمزگذاری‌شده روی دستگاه نگهداری می‌شود.", style = MaterialTheme.typography.labelSmall)
+                OutlinedButton(
+                    onClick = {
+                        connectionTestResult = null
+                        val keyToTest = apiKey.trim().ifBlank { AssistantSettings(context).apiKey().orEmpty() }
+                        connectionTestRunning = true
+                        scope.launch {
+                            connectionTestResult = runCatching {
+                                com.dastjerdi.phoneassistant.ai.AiConnectionProbe.test(endpoint, model, keyToTest)
+                            }.fold(
+                                onSuccess = { it },
+                                onFailure = { "آزمون اتصال ناموفق: ${it.localizedMessage ?: "خطای نامشخص"}" }
+                            )
+                            connectionTestRunning = false
+                        }
+                    },
+                    enabled = !connectionTestRunning && endpoint.isNotBlank() && model.isNotBlank(),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(if (connectionTestRunning) "در حال آزمایش اتصال واقعی..." else "آزمایش واقعی اتصال هوش مصنوعی")
+                }
+                connectionTestResult?.let {
+                    Text(it, color = if (it.startsWith("اتصال واقعی موفق")) Color(0xFF67D6C1) else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall)
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("اجازه می‌دهم متن دستورها برای پردازش به سرویس ثالث ارسال شود.", style = MaterialTheme.typography.bodySmall)
