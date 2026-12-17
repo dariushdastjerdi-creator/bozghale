@@ -360,7 +360,7 @@ private fun TaskCard(task: AssistantTask, onCancel: (String) -> Unit, onApprove:
                 TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "بستن مراحل" else "نمایش مراحل") }
                 TextButton(onClick = { onExport(task, steps) }) { Text("گزارش متنی") }
                 TextButton(onClick = { onExportPdf(task, steps) }) { Text("خروجی PDF") }
-                if (task.status == "خطا" || task.status == "لغوشده" || task.status == "نیازمند ادامه" || task.status.contains("ناموفق")) TextButton(onClick = { onRetry(task.id) }) { Text("تلاش دوباره") }
+                if (task.status == "خطا" || task.status == "لغوشده" || task.status == "نیازمند ادامه" || task.status == "نیازمند تنظیم اتصال" || task.status.contains("ناموفق")) TextButton(onClick = { onRetry(task.id) }) { Text("تلاش دوباره") }
                 if (task.status !in listOf("لغوشده", "خطا", "عملیات رد شد", "نقشه آماده است", "نقشه آماده؛ جست‌وجو ناموفق")) TextButton(onClick = { onCancel(task.id) }) { Text("لغو") }
             }
             if (expanded) {
