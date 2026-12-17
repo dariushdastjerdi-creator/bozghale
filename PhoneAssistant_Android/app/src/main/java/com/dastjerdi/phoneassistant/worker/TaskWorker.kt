@@ -77,13 +77,13 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                                 "replace_selected_phone_text_file" -> "فایل هدف: ${pendingArgs.optString("relative_path")}؛ اندازه محتوای جدید: ${pendingArgs.optString("content").toByteArray(Charsets.UTF_8).size} بایت"
                                 "open_installed_app" -> "برنامه هدف: ${pendingArgs.optString("package_name")}"
                                 "tap_visible_text" -> "متن دقیق عنصر هدف: ${pendingArgs.optString("text")}"
-                                "enter_text_in_focused_field" -> "متن برای ورود: ${pendingArgs.optString("text").length} نویسه (محتوا در اعلان نمایش داده نمی‌شود)"
+                                "enter_text_in_focused_field" -> "متن دقیق برای ورود در کادر فعال:\n«${pendingArgs.optString("text")}»"
                                 "scroll_active_screen" -> "جهت پیمایش: ${pendingArgs.optString("direction")}"
                                 else -> "جزئیات ابزار در checkpoint خصوصی نگهداری شده است."
                             }
                             val detail = "عامل درخواست اجرای ابزار «${report.pendingTool}» را دارد. $pendingSummary\nبا زدن دکمه تأیید، همین عملیات اجرا می‌شود."
                             dao.updateTask(taskId, "در انتظار تأیید کاربر", detail)
-                            TaskNotifier.show(applicationContext, taskId, "تأیید کاربر لازم است", detail, false)
+                            TaskNotifier.show(applicationContext, taskId, "تأیید کاربر لازم است", if (report.pendingTool == "enter_text_in_focused_field") "متن آماده ورود است؛ برای مشاهده و بررسی متن دقیق، کارت وظیفه را در بزغاله باز کن." else detail, false)
                             return@withContext Result.success()
                         }
                         AgentRunStatus.STEP_LIMIT -> {
@@ -172,7 +172,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val providers = researchResults.map { it.provider }.distinct()
             val researchNote = if (!researchRequested) "" else if (researchResults.isNotEmpty()) " ${researchResults.size} نتیجه از منابع عمومی (${providers.joinToString("، ")}) دریافت شد؛ پیوندها در جزئیات مراحل ثبت شده‌اند." else " جست‌وجوی منابع عمومی به نتیجه نرسید."
             val finalStatus = if (researchRequested && researchResults.isEmpty()) "نقشه آماده؛ جست‌وجو ناموفق" else "نقشه آماده است"
-            dao.updateTask(taskId, finalStatus, "نتیجه با $source تهیه شد. $aiFallbackNote$researchNote$attachmentNote ابزارهای عامل در این نسخه به workspace خصوصی برنامه محدودند؛ دسترسی عمومی به فایل‌های مشترک گوشی یا کنترل برنامه‌های دیگر فعال نشده است.$privacyNote")
+            dao.updateTask(taskId, finalStatus, "نتیجه با $source تهیه شد. $aiFallbackNote$researchNote$attachmentNote ابزارهای عامل به workspace خصوصی و پوشه‌ای که کاربر انتخاب کرده محدودند؛ کنترل رابط برنامه‌های دیگر فقط از طریق سرویس دسترس‌پذیری فعال‌شده توسط کاربر و تأیید جداگانه هر عمل ممکن است.$privacyNote")
             TaskNotifier.show(applicationContext, taskId, if (researchRequested && researchResults.isEmpty()) "وظیفه با محدودیت تکمیل شد" else "وظیفه به‌روزرسانی شد", "برای مشاهده نقشه و منابع به بزغاله برگرد.", !(researchRequested && researchResults.isEmpty()))
             Result.success()
         } catch (cancelled: CancellationException) {
