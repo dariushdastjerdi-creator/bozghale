@@ -7,13 +7,13 @@ data class AiConfig(val endpoint: String, val model: String, val consent: Boolea
 class AssistantSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("assistant_settings", Context.MODE_PRIVATE)
     private val vault = SecureVault(context)
-    private val defaultEndpoint = "http://127.0.0.1:3001/v1"
+    private val defaultEndpoint = "https://freemodel.in/v1"
 
     fun config(): AiConfig {
         val endpoint = prefs.getString("endpoint", defaultEndpoint) ?: defaultEndpoint
         return AiConfig(
             endpoint = endpoint,
-            model = prefs.getString("model", "llama-3.3-70b-versatile") ?: "llama-3.3-70b-versatile",
+            model = prefs.getString("model", "deepseek-v4.1-flash-1017") ?: "deepseek-v4.1-flash-1017",
             consent = prefs.getBoolean("send_consent", false),
             hasKey = !apiKeyFor(endpoint).isNullOrBlank(),
             fileContentConsent = prefs.getBoolean("file_content_consent", false)
