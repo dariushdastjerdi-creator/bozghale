@@ -60,7 +60,13 @@ class AgentEngine(
                 throw cancelled
             } catch (error: Exception) {
                 checkpoints.save(taskId, goal, observations, pendingToolName, args)
-                return AgentRunReport(AgentRunStatus.FAILED, observations = observations, error = error.message ?: "خطای اجرای ابزار تأییدشده")
+                return AgentRunReport(
+                    AgentRunStatus.FAILED,
+                    observations = observations,
+                    pendingTool = pendingToolName,
+                    pendingArguments = JSONObject(args.toString()),
+                    error = error.message ?: "خطای اجرای ابزار تأییدشده"
+                )
             }
             observations += AgentObservation(
                 step = observations.size + 1,
