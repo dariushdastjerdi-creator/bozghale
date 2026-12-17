@@ -109,7 +109,8 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        selectedWorkspaceTree = WorkspaceAccess(this).treeUri()\n        WindowCompat.setDecorFitsSystemWindows(window, true)
+        selectedWorkspaceTree = WorkspaceAccess(this).treeUri()
+        WindowCompat.setDecorFitsSystemWindows(window, true)
         setContent {
             val tasks by dao.observeTasks().collectAsState(initial = emptyList())
             var aiConfig by remember { mutableStateOf(AssistantSettings(this@MainActivity).config()) }
@@ -139,7 +140,9 @@ class MainActivity : ComponentActivity() {
                             aiConfig = AssistantSettings(this@MainActivity).config()
                             Toast.makeText(this@MainActivity, "کلید ذخیره‌شده پاک شد.", Toast.LENGTH_SHORT).show()
                         },
-                        attachmentUri = selectedAttachment,\n                        workspaceTreeUri = selectedWorkspaceTree,\n                        onChooseWorkspaceFolder = { openWorkspaceFolder.launch(selectedWorkspaceTree) },
+                        attachmentUri = selectedAttachment,
+                        workspaceTreeUri = selectedWorkspaceTree,
+                        onChooseWorkspaceFolder = { openWorkspaceFolder.launch(selectedWorkspaceTree) },
                         onChooseAttachment = { openTextAttachment.launch(arrayOf("text/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream")) },
                         onRemoveAttachment = { selectedAttachment = null },
                         onSubmit = { instruction, priority, attachmentUri ->
@@ -190,6 +193,8 @@ private fun AssistantScreen(
     onSaveAi: (String, String, String, Boolean) -> Boolean,
     onClearKey: () -> Unit,
     attachmentUri: Uri?,
+    workspaceTreeUri: Uri?,
+    onChooseWorkspaceFolder: () -> Unit,
     onChooseAttachment: () -> Unit,
     onRemoveAttachment: () -> Unit,
     onSubmit: (String, Int, String?) -> Unit,
