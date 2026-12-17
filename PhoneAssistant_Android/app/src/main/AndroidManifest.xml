@@ -14,7 +14,7 @@
         android:label="بزغاله"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
-        android:usesCleartextTraffic="false">
+        android:usesCleartextTraffic="true">
         <service
             android:name=".accessibility.PhoneControlAccessibilityService"
             android:exported="true"
