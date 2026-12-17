@@ -22,7 +22,15 @@ class EndpointResolverTest {
     }
 
     @Test
-    fun insecureEndpointIsRejected() {
+    fun localFreeLlmApiHttpEndpointIsAllowed() {
+        assertEquals(
+            "http://127.0.0.1:3001/v1/chat/completions",
+            EndpointResolver.chatCompletionsUrl("http://127.0.0.1:3001/v1")
+        )
+    }
+
+    @Test
+    fun insecureRemoteEndpointIsRejected() {
         assertThrows(IllegalArgumentException::class.java) {
             EndpointResolver.chatCompletionsUrl("http://api.example.com/v1")
         }
