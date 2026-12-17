@@ -7,7 +7,7 @@ data class AiConfig(val endpoint: String, val model: String, val consent: Boolea
 class AssistantSettings(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("assistant_settings", Context.MODE_PRIVATE)
     private val vault = SecureVault(context)
-    private val defaultEndpoint = "https://api.groq.com/openai/v1"
+    private val defaultEndpoint = "http://127.0.0.1:3001/v1"
 
     fun config(): AiConfig {
         val endpoint = prefs.getString("endpoint", defaultEndpoint) ?: defaultEndpoint
@@ -26,7 +26,12 @@ class AssistantSettings(context: Context) {
             prefs.edit().putString("legacy_key_endpoint", previousEndpoint.trimEnd('/')).apply()
         }
         val normalizedEndpoint = endpoint.trim().trimEnd('/')
-        require(normalizedEndpoint.startsWith("https://")) { "نشانی سرویس باید با HTTPS شروع شود." }
+        val uri = java.net.URI(normalizedEndpoint)
+        val localHttp = uri.scheme.equals("http", true) &&
+            (uri.host.equals("127.0.0.1", true) || uri.host.equals("localhost", true))
+        require(uri.scheme.equals("https", true) || localHttp) {
+            "فقط HTTPS یا HTTP محلی روی همین گوشی (127.0.0.1) مجاز است."
+        }
         require(model.isNotBlank()) { "نام مدل خالی است." }
         prefs.edit().putString("endpoint", normalizedEndpoint)
             .putString("model", model.trim()).putBoolean("send_consent", consent)
