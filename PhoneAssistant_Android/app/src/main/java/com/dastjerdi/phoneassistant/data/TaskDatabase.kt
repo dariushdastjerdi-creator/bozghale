@@ -64,7 +64,24 @@ abstract class TaskDatabase : RoomDatabase() {
     companion object {
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
-                db.execSQL("ALTER TABLE tasks ADD COLUMN attachmentUri TEXT")
+                // Be tolerant of databases where the column was added before the
+                // Room version marker was committed (for example after an interrupted
+                // migration). SQLite otherwise throws "duplicate column name" and
+                // prevents the application from starting.
+                val hasAttachmentUri = db.query("PRAGMA table_info(tasks)").use { cursor ->
+                    val nameColumn = cursor.getColumnIndex("name")
+                    var found = false
+                    while (cursor.moveToNext()) {
+                        if (nameColumn >= 0 && cursor.getString(nameColumn) == "attachmentUri") {
+                            found = true
+                            break
+                        }
+                    }
+                    found
+                }
+                if (!hasAttachmentUri) {
+                    db.execSQL("ALTER TABLE tasks ADD COLUMN attachmentUri TEXT")
+                }
             }
         }
         @Volatile private var instance: TaskDatabase? = null
