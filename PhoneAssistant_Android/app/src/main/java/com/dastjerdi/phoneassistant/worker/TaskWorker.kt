@@ -11,6 +11,7 @@ import com.dastjerdi.phoneassistant.agent.AgentCheckpointStore
 import com.dastjerdi.phoneassistant.agent.AppWorkspaceTools
 import com.dastjerdi.phoneassistant.agent.OpenAiToolCallingBrain
 import com.dastjerdi.phoneassistant.agent.PhoneControlTools
+import com.dastjerdi.phoneassistant.agent.GitHubTools
 import com.dastjerdi.phoneassistant.data.AssistantSettings
 import com.dastjerdi.phoneassistant.data.TaskDatabase
 import com.dastjerdi.phoneassistant.data.TaskStep
@@ -54,6 +55,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     val registry = AgentToolRegistry()
                     AppWorkspaceTools(applicationContext, config.fileContentConsent).registerInto(registry)
                     PhoneControlTools(applicationContext).registerInto(registry)
+                    GitHubTools(applicationContext).registerInto(registry)
                     val engine = AgentEngine(
                         brain = OpenAiToolCallingBrain(applicationContext, registry),
                         tools = registry,
