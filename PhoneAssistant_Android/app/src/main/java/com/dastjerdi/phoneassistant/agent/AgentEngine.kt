@@ -19,7 +19,7 @@ class AgentEngine(
         require(maxRetries in 0..3)
     }
 
-    suspend fun run(taskId: String, goal: String): AgentRunReport {
+    suspend fun run(taskId: String, goal: String, approvedPending: Boolean = false): AgentRunReport {
         require(goal.isNotBlank())
         val observations = mutableListOf<AgentObservation>()
         val saved = checkpoints.load(taskId)
@@ -38,6 +38,38 @@ class AgentEngine(
                     )
                 }
             }
+        }
+        val pendingToolName = saved?.optString("pendingTool")?.takeIf { it.isNotBlank() && it != "null" }
+        val pendingArguments = saved?.optJSONObject("pendingArgs")
+        if (pendingToolName != null) {
+            val pendingTool = tools.find(pendingToolName)
+                ?: return AgentRunReport(AgentRunStatus.FAILED, observations = observations, error = "ابزار معلق دیگر ثبت نشده است: $pendingToolName")
+            if (!approvedPending) {
+                return AgentRunReport(
+                    AgentRunStatus.AWAITING_APPROVAL,
+                    observations = observations,
+                    pendingTool = pendingToolName,
+                    pendingArguments = pendingArguments
+                )
+            }
+            val args = pendingArguments ?: JSONObject()
+            val result = try {
+                pendingTool.execute(JSONObject(args.toString()))
+            } catch (cancelled: CancellationException) {
+                checkpoints.save(taskId, goal, observations, pendingToolName, args)
+                throw cancelled
+            } catch (error: Exception) {
+                checkpoints.save(taskId, goal, observations, pendingToolName, args)
+                return AgentRunReport(AgentRunStatus.FAILED, observations = observations, error = error.message ?: "خطای اجرای ابزار تأییدشده")
+            }
+            observations += AgentObservation(
+                step = observations.size + 1,
+                toolName = pendingToolName,
+                arguments = JSONObject(args.toString()),
+                output = result.output,
+                verified = result.verified
+            )
+            checkpoints.save(taskId, goal, observations)
         }
         for (step in 1..maxSteps) {
             val decision = try {
@@ -63,7 +95,8 @@ class AgentEngine(
                         return AgentRunReport(
                             AgentRunStatus.AWAITING_APPROVAL,
                             observations = observations,
-                            pendingTool = decision.name
+                            pendingTool = decision.name,
+                            pendingArguments = JSONObject(decision.arguments.toString())
                         )
                     }
 
