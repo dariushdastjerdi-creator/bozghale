@@ -552,11 +552,11 @@ private fun AiSettingsDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("سرویس سازگار با API استاندارد OpenAI. HTTPS برای سرورهای بیرونی و HTTP فقط برای 127.0.0.1 همین گوشی مجاز است. ارسال فایل‌ها رضایت جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = {
-                    endpoint = "http://127.0.0.1:3001/v1"
-                    model = "auto"
+                    endpoint = "https://freemodel.in/v1"
+                    model = "deepseek-v4.1-flash-1017"
                     apiKey = ""
-                }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم سریع FreeLLMAPI") }
-                Text("برای سرور FreeLLMAPI که روی همین گوشی اجرا می‌شود از 127.0.0.1:3001 استفاده کن. کلید یکپارچه را از بخش Keys داشبورد FreeLLMAPI وارد کن. HTTP فقط برای همین آدرس محلی پذیرفته می‌شود.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم سریع FreeModel") }
+                Text("FreeModel از API سازگار با OpenAI استفاده می‌کند. نشانی و مدل رایگان به‌صورت خودکار تنظیم شده‌اند؛ کلید fm_ خودت را در کادر پایین وارد کن.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("نشانی پایه یا کامل API") }, singleLine = true)
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("کلید API این ارائه‌دهنده (خالی = حفظ کلید ذخیره‌شده همین ارائه‌دهنده)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
