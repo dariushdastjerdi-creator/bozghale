@@ -33,6 +33,7 @@ import androidx.work.workDataOf
 import com.dastjerdi.phoneassistant.data.AssistantSettings
 import com.dastjerdi.phoneassistant.data.AiConfig
 import com.dastjerdi.phoneassistant.data.AssistantTask
+import com.dastjerdi.phoneassistant.data.WorkspaceAccess
 import com.dastjerdi.phoneassistant.data.TaskDatabase
 import com.dastjerdi.phoneassistant.data.TaskStep
 import com.dastjerdi.phoneassistant.files.PdfReportWriter
@@ -48,6 +49,16 @@ class MainActivity : ComponentActivity() {
     private val dao by lazy { TaskDatabase.get(this).taskDao() }
     private var pendingReport = ""
     private var selectedAttachment by mutableStateOf<Uri?>(null)
+    private var selectedWorkspaceTree by mutableStateOf<Uri?>(null)
+    private val openWorkspaceFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            runCatching { contentResolver.takePersistableUriPermission(uri, flags) }
+            WorkspaceAccess(this).saveTreeUri(uri)
+            selectedWorkspaceTree = uri
+            Toast.makeText(this, "پوشه کاری انتخاب شد؛ دسترسی فقط به همین پوشه داده شده است.", Toast.LENGTH_LONG).show()
+        }
+    }
     private val openTextAttachment = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) {
             runCatching { contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
@@ -98,7 +109,7 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        WindowCompat.setDecorFitsSystemWindows(window, true)
+        selectedWorkspaceTree = WorkspaceAccess(this).treeUri()\n        WindowCompat.setDecorFitsSystemWindows(window, true)
         setContent {
             val tasks by dao.observeTasks().collectAsState(initial = emptyList())
             var aiConfig by remember { mutableStateOf(AssistantSettings(this@MainActivity).config()) }
@@ -128,7 +139,7 @@ class MainActivity : ComponentActivity() {
                             aiConfig = AssistantSettings(this@MainActivity).config()
                             Toast.makeText(this@MainActivity, "کلید ذخیره‌شده پاک شد.", Toast.LENGTH_SHORT).show()
                         },
-                        attachmentUri = selectedAttachment,
+                        attachmentUri = selectedAttachment,\n                        workspaceTreeUri = selectedWorkspaceTree,\n                        onChooseWorkspaceFolder = { openWorkspaceFolder.launch(selectedWorkspaceTree) },
                         onChooseAttachment = { openTextAttachment.launch(arrayOf("text/*", "application/pdf", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", "application/octet-stream")) },
                         onRemoveAttachment = { selectedAttachment = null },
                         onSubmit = { instruction, priority, attachmentUri ->
@@ -216,6 +227,10 @@ private fun AssistantScreen(
                 OutlinedButton(onClick = onChooseAttachment, modifier = Modifier.weight(1f)) { Text("پیوست TXT / MD / PDF / DOCX") }
                 if (attachmentUri != null) TextButton(onClick = onRemoveAttachment) { Text("حذف پیوست") }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedButton(onClick = onChooseWorkspaceFolder, modifier = Modifier.weight(1f)) { Text(if (workspaceTreeUri == null) "انتخاب پوشه کاری گوشی" else "تغییر پوشه کاری") }
+                Text(if (workspaceTreeUri == null) "بدون دسترسی به پوشه مشترک" else "پوشه کاری متصل است", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
+            }
             if (attachmentUri != null) Text("یک فایل انتخاب شده است؛ متن قابل استخراج در همین گوشی خوانده می‌شود و به سرویس هوش مصنوعی ارسال نخواهد شد.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.secondary)
             Button(onClick = { onSubmit(instruction.trim(), priority, attachmentUri?.toString()); instruction = ""; onRemoveAttachment() }, modifier = Modifier.fillMaxWidth(), enabled = instruction.isNotBlank()) {
                 Text("ثبت وظیفه")
@@ -234,7 +249,7 @@ private fun AssistantScreen(
                 }
             }
             Text(
-                "نسخه توسعه: برنامه‌ریزی، جست‌وجوی چندمنبعی عمومی، تحلیل محلی فایل‌های متنی و سندی، اعلان و گزارش فعال‌اند. اجرای عمومی ابزارهای گوشی به‌دلیل مجوزها و محدودیت‌های امنیتی اندروید در این نسخه انجام نمی‌شود.",
+                "نسخه توسعه: عامل می‌تواند در پوشه کاری انتخاب‌شده توسط کاربر فایل‌های متنی بسازد و بخواند؛ دسترسی فقط به همان پوشه و مجوز SAF محدود است. کنترل برنامه‌های دیگر و عملیات سیستمی فعال نیست.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
