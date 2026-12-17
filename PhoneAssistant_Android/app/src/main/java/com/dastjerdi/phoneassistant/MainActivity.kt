@@ -3,6 +3,7 @@ package com.dastjerdi.phoneassistant
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Environment
 import android.net.Uri
 import android.content.Intent
 import android.provider.Settings
@@ -53,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val dao by lazy { TaskDatabase.get(this).taskDao() }
     private var pendingReport = ""
     private var accessibilityEnabled by mutableStateOf(PhoneControlAccessibilityService.isEnabled(this))
+    private var allFilesAccess by mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager())
     private var selectedAttachment by mutableStateOf<Uri?>(null)
     private var selectedWorkspaceTree by mutableStateOf<Uri?>(null)
     private val openWorkspaceFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
@@ -116,6 +118,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         accessibilityEnabled = PhoneControlAccessibilityService.isEnabled(this)
+        allFilesAccess = Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -139,7 +142,15 @@ class MainActivity : ComponentActivity() {
                         tasks = tasks,
                         aiConfig = aiConfig,
                         accessibilityEnabled = accessibilityEnabled,
+                        allFilesAccess = allFilesAccess,
                         onOpenAccessibilitySettings = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
+                        onOpenAllFilesSettings = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                                val settingsIntent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName"))
+                                runCatching { startActivity(settingsIntent) }
+                                    .onFailure { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                            }
+                        },
                         onSaveAi = { endpoint, model, key, consent, fileContentConsent ->
                             val result = runCatching { AssistantSettings(this@MainActivity).save(endpoint, model, key, consent, fileContentConsent) }
                             if (result.isSuccess) {
@@ -221,7 +232,9 @@ private fun AssistantScreen(
     tasks: List<AssistantTask>,
     aiConfig: AiConfig,
     accessibilityEnabled: Boolean,
+    allFilesAccess: Boolean,
     onOpenAccessibilitySettings: () -> Unit,
+    onOpenAllFilesSettings: () -> Unit,
     onSaveAi: (String, String, String, Boolean, Boolean) -> Boolean,
     onClearKey: () -> Unit,
     attachmentUri: Uri?,
@@ -275,10 +288,14 @@ private fun AssistantScreen(
                 ) {
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (accessibilityEnabled) "کنترل رابط گوشی فعال است" else "کنترل رابط گوشی غیرفعال است", color = Color.White, style = MaterialTheme.typography.titleSmall)
-                        Text("برای لمس، ورود متن و پیمایش در برنامه‌های دیگر، سرویس دسترس‌پذیری را خودت در اندروید فعال کن. هر عمل قبل از اجرا تأیید جداگانه می‌خواهد.", color = Color(0xFFB8B8B8), style = MaterialTheme.typography.bodySmall)
+                        Text("بزغاله می‌تواند برنامه‌ها را شناسایی کند و زنجیره‌ای از کارهای عادی را با یک تأیید اجرا کند؛ عملیات حساس مثل پرداخت، ارسال و حذف تأیید جداگانه می‌خواهند.", color = Color(0xFFB8B8B8), style = MaterialTheme.typography.bodySmall)
                         OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
                             Text(if (accessibilityEnabled) "مدیریت دسترسی گوشی" else "فعال‌سازی کنترل گوشی")
                         }
+                        OutlinedButton(onClick = onOpenAllFilesSettings, modifier = Modifier.fillMaxWidth()) {
+                            Text(if (allFilesAccess) "مدیریت دسترسی گسترده حافظه" else "فعال‌سازی دسترسی گسترده حافظه")
+                        }
+                        Text(if (allFilesAccess) "دسترسی گسترده حافظه فعال است" else "برای خواندن و ذخیره فایل در حافظه اشتراکی، مجوز All files access را فعال کن.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
                         OutlinedButton(onClick = onChooseWorkspaceFolder, modifier = Modifier.fillMaxWidth()) {
                             Text(if (workspaceTreeUri == null) "انتخاب پوشه کاری گوشی" else "تغییر پوشه کاری")
                         }
