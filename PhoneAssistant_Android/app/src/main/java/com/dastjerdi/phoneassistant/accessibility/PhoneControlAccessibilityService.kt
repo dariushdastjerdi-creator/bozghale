@@ -14,8 +14,8 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
 
 /**
- * User-enabled, foreground UI control. Every action is individually approved by the user
- * through the agent's pending-action card before this service is called.
+ * User-enabled foreground UI control. Ordinary action sequences are approved once as a
+ * batch by the user; standalone or sensitive actions retain individual approval.
  */
 class PhoneControlAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) = Unit
