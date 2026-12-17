@@ -85,7 +85,14 @@ class AppWorkspaceTools(context: Context) {
                         ?: error("پوشه مقصد وجود ندارد: $segment")
                 }
                 val name = segments.last()
-                require(parent.findFile(name) == null) { "فایل از قبل وجود دارد؛ برای جلوگیری از بازنویسی نام دیگری انتخاب کن." }
+                val existing = parent.findFile(name)
+                if (existing != null) {
+                    require(existing.isFile) { "نام مقصد به یک پوشه موجود اشاره می‌کند." }
+                    val existingBytes = context.contentResolver.openInputStream(existing.uri)?.use { it.readBytes() }
+                        ?: error("امکان بررسی فایل موجود وجود ندارد.")
+                    require(existingBytes.contentEquals(bytes)) { "فایل از قبل وجود دارد و محتوایش متفاوت است؛ برای جلوگیری از بازنویسی، نام دیگری انتخاب کن." }
+                    return AgentToolResult("فایل از اجرای قبلی موجود است و محتوایش با خروجی موردنظر یکسان است: $relativePath", verified = true)
+                }
                 val created = parent.createFile("text/plain", name) ?: error("ساخت فایل در پوشه انتخابی ممکن نشد.")
                 try {
                     context.contentResolver.openOutputStream(created.uri, "w")?.use { it.write(bytes) }
@@ -132,7 +139,13 @@ class AppWorkspaceTools(context: Context) {
             override suspend fun execute(arguments: JSONObject): AgentToolResult {
                 val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
                 require(root.canWrite()) { "برای پوشه انتخاب‌شده مجوز نوشتن وجود ندارد." }
-                val file = resolveDocument(root, arguments.getString("relative_path"))
+                val segments = safeSegments(arguments.getString("relative_path"))
+                var file = root
+                segments.forEach { segment ->
+                    val next = file.findFile(segment)
+                        ?: return AgentToolResult("فایل از قبل وجود ندارد؛ تغییری اعمال نشد.", verified = true)
+                    file = next
+                }
                 require(file.isFile) { "فقط فایل قابل حذف است؛ پوشه یا مسیر نامعتبر پذیرفته نیست." }
                 val name = file.name ?: "فایل"
                 val deleted = file.delete()
