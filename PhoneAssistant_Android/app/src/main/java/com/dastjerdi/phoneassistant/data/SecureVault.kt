@@ -34,6 +34,10 @@ class SecureVault(context: Context) {
     fun readGitHubToken(): String? = readSecret("github_token", githubAlias)
     fun clearGitHubToken() = clearSecret("github_token")
 
+    fun saveOpenJarvisToken(value: String) = saveSecret("openjarvis_token", "bozghale_openjarvis_token_v1", value)
+    fun readOpenJarvisToken(): String? = readSecret("openjarvis_token", "bozghale_openjarvis_token_v1")
+    fun clearOpenJarvisToken() = clearSecret("openjarvis_token")
+
     private fun saveSecret(prefix: String, keyAlias: String, value: String) {
         if (value.isBlank()) { clearSecret(prefix); return }
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
