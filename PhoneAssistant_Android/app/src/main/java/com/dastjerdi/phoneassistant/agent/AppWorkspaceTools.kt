@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import com.dastjerdi.phoneassistant.research.MultiSourceResearchClient
 
 /**
  * Read-only tools scoped to the app-private workspace. This intentionally does not
@@ -31,6 +32,27 @@ class AppWorkspaceTools(context: Context) {
                         .put("size", if (file.isFile) file.length() else JSONObject.NULL))
                 }
                 return AgentToolResult(output.toString(), verified = true)
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "search_public_sources",
+                description = "برای یک عبارت عمومی، ویکی‌پدیای فارسی، ویکی‌داده و Crossref را جست‌وجو می‌کند. فقط عبارت جست‌وجو ارسال می‌شود؛ هیچ فایل یا داده خصوصی ارسال نمی‌شود.",
+                parametersJson = """{"type":"object","properties":{"query":{"type":"string","description":"عبارت عمومی جست‌وجو، حداکثر 180 نویسه"}},"required":["query"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val query = arguments.getString("query").trim().take(180)
+                require(query.isNotBlank()) { "عبارت جست‌وجو خالی است." }
+                val results = MultiSourceResearchClient().search(query, perSource = 3)
+                val output = JSONArray()
+                results.forEach { row ->
+                    output.put(JSONObject()
+                        .put("source", row.provider)
+                        .put("title", row.title)
+                        .put("extract", row.extract)
+                        .put("url", row.url))
+                }
+                return AgentToolResult(output.toString(), verified = true, JSONObject().put("count", results.size))
             }
         })
         registry.register(object : AgentTool {
