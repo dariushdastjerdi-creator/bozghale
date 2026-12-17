@@ -21,9 +21,9 @@ class SecureVault(context: Context) {
     fun readApiKey(): String? = readSecret("api_key", alias)
     fun clearApiKey() = clearSecret("api_key")
 
-    fun saveApiKey(value: String, profile: String) = saveSecret("api_\${profileKey(profile)}", alias, value)
-    fun readApiKey(profile: String): String? = readSecret("api_\${profileKey(profile)}", alias)
-    fun clearApiKey(profile: String) = clearSecret("api_\${profileKey(profile)}")
+    fun saveApiKey(value: String, profile: String) = saveSecret("api_${profileKey(profile)}", alias, value)
+    fun readApiKey(profile: String): String? = readSecret("api_${profileKey(profile)}", alias)
+    fun clearApiKey(profile: String) = clearSecret("api_${profileKey(profile)}")
 
     private fun profileKey(profile: String): String =
         MessageDigest.getInstance("SHA-256")
@@ -40,21 +40,21 @@ class SecureVault(context: Context) {
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(keyAlias))
         val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
         prefs.edit()
-            .putString("\${prefix}_cipher", Base64.encodeToString(encrypted, Base64.NO_WRAP))
-            .putString("\${prefix}_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            .putString("${prefix}_cipher", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString("${prefix}_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
             .apply()
     }
 
     private fun readSecret(prefix: String, keyAlias: String): String? = runCatching {
-        val encrypted = prefs.getString("\${prefix}_cipher", null) ?: return null
-        val iv = prefs.getString("\${prefix}_iv", null) ?: return null
+        val encrypted = prefs.getString("${prefix}_cipher", null) ?: return null
+        val iv = prefs.getString("${prefix}_iv", null) ?: return null
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(keyAlias), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
         String(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)), Charsets.UTF_8)
     }.getOrNull()
 
     private fun clearSecret(prefix: String) {
-        prefs.edit().remove("\${prefix}_cipher").remove("\${prefix}_iv").apply()
+        prefs.edit().remove("${prefix}_cipher").remove("${prefix}_iv").apply()
     }
 
     private fun getOrCreateKey(keyAlias: String): SecretKey {
