@@ -18,6 +18,7 @@ import com.dastjerdi.phoneassistant.agent.OpenAiToolCallingBrain
 import com.dastjerdi.phoneassistant.agent.PhoneControlTools
 import com.dastjerdi.phoneassistant.agent.PhoneStorageTools
 import com.dastjerdi.phoneassistant.agent.GitHubTools
+import com.dastjerdi.phoneassistant.agent.OpenJarvisTools
 import com.dastjerdi.phoneassistant.agent.WebResearchTools
 import com.dastjerdi.phoneassistant.data.AssistantSettings
 import com.dastjerdi.phoneassistant.data.TaskDatabase
@@ -65,6 +66,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     PhoneControlTools(applicationContext).registerInto(registry)
                     PhoneStorageTools(applicationContext, config.fileContentConsent).registerInto(registry)
                     GitHubTools(applicationContext).registerInto(registry)
+                    OpenJarvisTools(applicationContext).registerInto(registry)
                     WebResearchTools().registerInto(registry)
                     val engine = AgentEngine(
                         brain = OpenAiToolCallingBrain(applicationContext, registry),
@@ -115,6 +117,10 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                                     }
                                 }
                                 "open_uncensored_ilm" -> "بازکردن https://uncensored-ilm.vercel.app در مرورگر گوشی"
+                                "openjarvis_store_memory" -> "ذخیره در حافظه پایدار OpenJarvis: ${pendingArgs.optString("content").take(240)}"
+                                "openjarvis_create_agent" -> "ساخت عامل OpenJarvis از نوع: ${pendingArgs.optString("agent_type")}"
+                                "openjarvis_message_agent" -> "ارسال پیام به عامل OpenJarvis: ${pendingArgs.optString("agent_id")}؛ متن: ${pendingArgs.optString("message").take(200)}"
+                                "openjarvis_send_channel_message" -> "ارسال پیام در کانال ${pendingArgs.optString("target")}: ${pendingArgs.optString("message").take(200)}"
                                 else -> "جزئیات ابزار در checkpoint خصوصی نگهداری شده است."
                             }
                             val detail = "عامل درخواست اجرای ابزار «${report.pendingTool}» را دارد. $pendingSummary\nبا زدن دکمه تأیید، همین عملیات اجرا می‌شود."
