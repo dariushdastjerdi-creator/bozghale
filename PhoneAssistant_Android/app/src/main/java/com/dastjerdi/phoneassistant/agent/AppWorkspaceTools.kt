@@ -9,8 +9,8 @@ import java.io.File
 import com.dastjerdi.phoneassistant.research.MultiSourceResearchClient
 
 /**
- * Read-only tools scoped to the app-private workspace. This intentionally does not
- * grant broad access to shared storage, contacts, messages, or other apps.
+ * Agent tools scoped to the app-private workspace and the single SAF tree explicitly
+ * selected by the user. No broad shared-storage, contacts, messages, or other-app access.
  */
 class AppWorkspaceTools(context: Context) {
     private val context = context.applicationContext
@@ -72,6 +72,7 @@ class AppWorkspaceTools(context: Context) {
             )
             override suspend fun execute(arguments: JSONObject): AgentToolResult {
                 val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
+                require(root.canWrite()) { "برای پوشه انتخاب‌شده مجوز نوشتن وجود ندارد؛ پوشه را دوباره با دسترسی خواندن و نوشتن انتخاب کن." }
                 val relativePath = arguments.getString("relative_path")
                 val segments = safeSegments(relativePath)
                 require(segments.last().substringAfterLast('.', "").lowercase() in setOf("txt", "md", "json", "csv", "xml", "html", "css", "js", "kt", "py")) { "پسوند فایل در فهرست مجاز نیست." }
