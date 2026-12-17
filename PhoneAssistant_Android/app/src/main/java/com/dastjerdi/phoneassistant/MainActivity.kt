@@ -327,7 +327,13 @@ private fun AiSettingsDialog(
         title = { Text("اتصال هوش مصنوعی") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("سرویس سازگار با API استاندارد OpenAI. نشانی پایه (مثل https://api.example.com/v1) یا نشانی کامل /chat/completions پذیرفته می‌شود. پیش‌فرض: Groq. ارسال فایل‌ها رضایت جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
+                Text("سرویس سازگار با API استاندارد OpenAI. نشانی پایه (مثل https://api.example.com/v1) یا نشانی کامل /chat/completions پذیرفته می‌شود. ارسال فایل‌ها رضایت جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(onClick = {
+                    endpoint = "https://YOUR-FREELLMAPI-DOMAIN/v1"
+                    model = "auto"
+                    apiKey = ""
+                }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم سریع FreeLLMAPI") }
+                Text("پس از راه‌اندازی FreeLLMAPI روی سرور و فعال‌کردن HTTPS، دامنه نمونه را با نشانی واقعی سرور جایگزین کن. کلید یکپارچه را از بخش Keys در داشبورد FreeLLMAPI بگیر.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("نشانی پایه یا کامل API") }, singleLine = true)
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text(if (current.hasKey) "کلید جدید (خالی = حفظ کلید قبلی)" else "کلید API") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
