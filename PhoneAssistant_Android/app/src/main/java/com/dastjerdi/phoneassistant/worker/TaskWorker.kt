@@ -16,6 +16,7 @@ import com.dastjerdi.phoneassistant.agent.AgentCheckpointStore
 import com.dastjerdi.phoneassistant.agent.AppWorkspaceTools
 import com.dastjerdi.phoneassistant.agent.OpenAiToolCallingBrain
 import com.dastjerdi.phoneassistant.agent.PhoneControlTools
+import com.dastjerdi.phoneassistant.agent.PhoneStorageTools
 import com.dastjerdi.phoneassistant.agent.GitHubTools
 import com.dastjerdi.phoneassistant.agent.WebResearchTools
 import com.dastjerdi.phoneassistant.data.AssistantSettings
@@ -62,6 +63,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     val registry = AgentToolRegistry()
                     AppWorkspaceTools(applicationContext, config.fileContentConsent).registerInto(registry)
                     PhoneControlTools(applicationContext).registerInto(registry)
+                    PhoneStorageTools(applicationContext, config.fileContentConsent).registerInto(registry)
                     GitHubTools(applicationContext).registerInto(registry)
                     WebResearchTools().registerInto(registry)
                     val engine = AgentEngine(
@@ -84,6 +86,8 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                             val pendingArgs = report.pendingArguments ?: org.json.JSONObject()
                             val pendingSummary = when (report.pendingTool) {
                                 "delete_selected_phone_file" -> "فایل هدف: ${pendingArgs.optString("relative_path")}"
+                                "replace_phone_storage_text_file" -> "بازنویسی فایل حافظه گوشی: ${pendingArgs.optString("relative_path")}؛ ${pendingArgs.optString("content").length} نویسه"
+                                "delete_phone_storage_text_file" -> "حذف فایل از حافظه گوشی: ${pendingArgs.optString("relative_path")}"
                                 "replace_selected_phone_text_file" -> "فایل هدف: ${pendingArgs.optString("relative_path")}؛ اندازه محتوای جدید: ${pendingArgs.optString("content").toByteArray(Charsets.UTF_8).size} بایت"
                                 "open_installed_app" -> "برنامه هدف: ${pendingArgs.optString("package_name")}"
                                 "tap_visible_text" -> "متن دقیق عنصر هدف: ${pendingArgs.optString("text")}"
