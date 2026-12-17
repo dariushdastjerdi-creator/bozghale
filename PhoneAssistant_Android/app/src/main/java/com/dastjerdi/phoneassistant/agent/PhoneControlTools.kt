@@ -37,12 +37,15 @@ class PhoneControlTools(context: Context) {
                                 "open_website", JSONObject().put("url", item.getString("url"))
                             ).also { delay(2200) }
                             "inspect" -> PhoneControlAccessibilityService.executeApproved("describe_active_screen", JSONObject())
-                            "tap_text" -> PhoneControlAccessibilityService.executeApproved(
-                                "tap_visible_text", JSONObject().put("text", item.getString("text"))
-                            ).also { delay(650) }
-                            "tap_view_id" -> PhoneControlAccessibilityService.executeApproved(
-                                "tap_view_id", JSONObject().put("view_id", item.getString("view_id"))
-                            ).also { delay(650) }
+                            "tap_text" -> {
+                                val label = item.getString("text")
+                                val sensitive = Regex("(?i)(send|submit|publish|post|delete|remove|pay|payment|purchase|buy|transfer|checkout|place order|confirm|ارسال|پرداخت|خرید|انتشار|حذف|پاک کردن|انتقال وجه|ثبت سفارش|تأیید پرداخت|نهایی کردن)")
+                                require(!sensitive.containsMatchIn(label)) { "این دکمه ممکن است ارسال، پرداخت، حذف یا انتشار انجام دهد؛ برای این عملیات از ابزار تک‌مرحله‌ای با تأیید جداگانه استفاده کن." }
+                                PhoneControlAccessibilityService.executeApproved(
+                                    "tap_visible_text", JSONObject().put("text", label)
+                                ).also { delay(650) }
+                            }
+                            "tap_view_id" -> error("لمس عنصر بدون برچسب در زنجیره گروهی مجاز نیست؛ از ابزار تک‌مرحله‌ای tap_view_id با تأیید جداگانه استفاده کن.")
                             "type_text" -> PhoneControlAccessibilityService.executeApproved(
                                 "enter_text", JSONObject().put("text", item.getString("text"))
                             )
