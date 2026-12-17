@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
 import android.content.Intent
+import android.provider.Settings
 import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -31,6 +32,7 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import com.dastjerdi.phoneassistant.agent.AgentCheckpointStore
+import com.dastjerdi.phoneassistant.accessibility.PhoneControlAccessibilityService
 import com.dastjerdi.phoneassistant.data.AssistantSettings
 import com.dastjerdi.phoneassistant.data.AiConfig
 import com.dastjerdi.phoneassistant.data.AssistantTask
@@ -49,6 +51,7 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
     private val dao by lazy { TaskDatabase.get(this).taskDao() }
     private var pendingReport = ""
+    private var accessibilityEnabled by mutableStateOf(PhoneControlAccessibilityService.isEnabled(this))
     private var selectedAttachment by mutableStateOf<Uri?>(null)
     private var selectedWorkspaceTree by mutableStateOf<Uri?>(null)
     private val openWorkspaceFolder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
@@ -109,6 +112,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onResume() {
+        super.onResume()
+        accessibilityEnabled = PhoneControlAccessibilityService.isEnabled(this)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
@@ -129,6 +137,8 @@ class MainActivity : ComponentActivity() {
                     AssistantScreen(
                         tasks = tasks,
                         aiConfig = aiConfig,
+                        accessibilityEnabled = accessibilityEnabled,
+                        onOpenAccessibilitySettings = { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                         onSaveAi = { endpoint, model, key, consent, fileContentConsent ->
                             val result = runCatching { AssistantSettings(this@MainActivity).save(endpoint, model, key, consent, fileContentConsent) }
                             if (result.isSuccess) {
@@ -209,6 +219,8 @@ class MainActivity : ComponentActivity() {
 private fun AssistantScreen(
     tasks: List<AssistantTask>,
     aiConfig: AiConfig,
+    accessibilityEnabled: Boolean,
+    onOpenAccessibilitySettings: () -> Unit,
     onSaveAi: (String, String, String, Boolean, Boolean) -> Boolean,
     onClearKey: () -> Unit,
     attachmentUri: Uri?,
@@ -235,6 +247,15 @@ private fun AssistantScreen(
                 TextButton(onClick = { showSettings = true }) { Text("تنظیمات هوش مصنوعی") }
             }
             Text(if (aiConfig.consent && aiConfig.hasKey) "اتصال هوش مصنوعی تنظیم شده؛ دستورها فقط با تأیید ذخیره‌شده ارسال می‌شوند." else "حالت فعلی: برنامه‌ریزی محلی؛ اتصال آنلاین هنوز پیکربندی نشده است.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = Color(0xFF24372E))) {
+                Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(if (accessibilityEnabled) "کنترل رابط گوشی فعال است." else "کنترل رابط گوشی هنوز فعال نشده است.", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.titleSmall)
+                    Text("برای لمس دکمه‌ها، ورود متن و پیمایش در برنامه‌های دیگر، سرویس دسترس‌پذیری را خودت در تنظیمات اندروید فعال کن. هر عمل قبل از اجرا تأیید جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
+                    OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
+                        Text(if (accessibilityEnabled) "مدیریت دسترسی دسترس‌پذیری" else "رفتن به تنظیمات و فعال‌سازی کنترل گوشی")
+                    }
+                }
+            }
             OutlinedTextField(
                 value = instruction,
                 onValueChange = { instruction = it },
@@ -275,7 +296,7 @@ private fun AssistantScreen(
                 }
             }
             Text(
-                "نسخه توسعه: عامل می‌تواند در پوشه کاری انتخاب‌شده توسط کاربر فایل‌های متنی بسازد و بخواند؛ دسترسی فقط به همان پوشه و مجوز SAF محدود است. کنترل برنامه‌های دیگر و عملیات سیستمی فعال نیست.",
+                "کنترل برنامه‌های دیگر فقط با سرویس دسترس‌پذیری فعال‌شده توسط کاربر و تأیید جداگانه هر عمل ممکن است. بزغاله گذرواژه‌ها یا کدهای امنیتی را خودکار وارد نمی‌کند.",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
