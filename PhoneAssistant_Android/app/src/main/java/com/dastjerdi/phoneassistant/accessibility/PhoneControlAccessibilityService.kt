@@ -33,6 +33,31 @@ class PhoneControlAccessibilityService : AccessibilityService() {
 
     private fun executeOnUiThread(action: String, args: org.json.JSONObject): String {
         return when (action) {
+            "open_app" -> {
+                val packageName = args.getString("package_name").trim()
+                require(packageName.matches(Regex("[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)+"))) { "شناسه بسته نامعتبر است." }
+                val launch = packageManager.getLaunchIntentForPackage(packageName)
+                    ?: error("برنامه نصب نیست یا نقطه ورود قابل اجرا ندارد: $packageName")
+                launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                startActivity(launch)
+                "درخواست بازکردن برنامه $packageName ارسال شد."
+            }
+            "open_website" -> {
+                val raw = args.getString("url").trim()
+                require(raw.length <= 2048) { "نشانی وب بیش از حد طولانی است." }
+                val uri = Uri.parse(raw)
+                val host = uri.host?.lowercase() ?: error("نشانی وب معتبر نیست.")
+                require(uri.scheme == "https" && uri.userInfo == null) { "فقط نشانی HTTPS عمومی پذیرفته می‌شود." }
+                require(host.contains(".") && !host.endsWith(".local") && !host.endsWith(".internal") &&
+                    host !in setOf("localhost", "localhost.localdomain") &&
+                    !host.matches(Regex("[0-9.]+")) &&
+                    host.matches(Regex("[a-z0-9.-]+"))) { "میزبان محلی یا نامعتبر مجاز نیست." }
+                val intent = Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                require(packageManager.resolveActivity(intent, 0) != null) { "مرورگر یا برنامه‌ای برای بازکردن نشانی پیدا نشد." }
+                startActivity(intent)
+                "درخواست بازکردن وب‌سایت $host در مرورگر ارسال شد."
+            }
+
             "describe_active_screen" -> {
                 val root = rootInActiveWindow ?: error("صفحه فعال در دسترس نیست؛ ابتدا برنامه موردنظر را باز کن.")
                 val rows = org.json.JSONArray()
@@ -96,7 +121,7 @@ class PhoneControlAccessibilityService : AccessibilityService() {
                 require(!focused.isPassword) { "برای محافظت از گذرواژه‌ها و کدهای امنیتی، ورود متن در فیلدهای رمز عبور ممنوع است." }
                 val bundle = Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
                 require(focused.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, bundle)) { "برنامه مقصد ورود متن را نپذیرفت." }
-                "متن در کادر فعال وارد شد (0 نویسه)."
+                "متن در کادر فعال وارد شد (${text.length} نویسه)."
             }
             "scroll_screen" -> {
                 val direction = args.getString("direction")
