@@ -403,8 +403,8 @@ private fun AssistantScreen(
 @Composable
 private fun SuggestionTile(title: String, subtitle: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
-        modifier,
         onClick = onClick,
+        modifier = modifier,
         colors = CardDefaults.cardColors(containerColor = Color(0xFF2F2F2F)),
         shape = MaterialTheme.shapes.large
     ) {
