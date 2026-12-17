@@ -550,13 +550,13 @@ private fun AiSettingsDialog(
         title = { Text("اتصال هوش مصنوعی") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("سرویس سازگار با API استاندارد OpenAI. نشانی پایه (مثل https://api.example.com/v1) یا نشانی کامل /chat/completions پذیرفته می‌شود. ارسال فایل‌ها رضایت جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
+                Text("سرویس سازگار با API استاندارد OpenAI. HTTPS برای سرورهای بیرونی و HTTP فقط برای 127.0.0.1 همین گوشی مجاز است. ارسال فایل‌ها رضایت جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = {
-                    endpoint = "https://YOUR-FREELLMAPI-DOMAIN/v1"
+                    endpoint = "http://127.0.0.1:3001/v1"
                     model = "auto"
                     apiKey = ""
                 }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم سریع FreeLLMAPI") }
-                Text("پس از راه‌اندازی FreeLLMAPI روی سرور و فعال‌کردن HTTPS، دامنه نمونه را با نشانی واقعی سرور جایگزین کن. کلید یکپارچه را از بخش Keys در داشبورد FreeLLMAPI بگیر.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("برای سرور FreeLLMAPI که روی همین گوشی اجرا می‌شود از 127.0.0.1:3001 استفاده کن. کلید یکپارچه را از بخش Keys داشبورد FreeLLMAPI وارد کن. HTTP فقط برای همین آدرس محلی پذیرفته می‌شود.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("نشانی پایه یا کامل API") }, singleLine = true)
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("کلید API این ارائه‌دهنده (خالی = حفظ کلید ذخیره‌شده همین ارائه‌دهنده)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
