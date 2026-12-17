@@ -101,6 +101,29 @@ class AppWorkspaceTools(context: Context) {
         })
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
+                name = "replace_selected_phone_text_file",
+                description = "محتوای یک فایل متنی موجود را در پوشه انتخاب‌شده جایگزین می‌کند. این عملیات محتوای قبلی را بازنویسی می‌کند و پیش از اجرا تأیید صریح کاربر لازم دارد؛ سقف 256 کیلوبایت.",
+                requiresApproval = true,
+                parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی فایل موجود"},"content":{"type":"string","description":"محتوای جدید UTF-8"}},"required":["relative_path","content"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
+                require(root.canWrite()) { "برای پوشه انتخاب‌شده مجوز نوشتن وجود ندارد." }
+                val relativePath = arguments.getString("relative_path")
+                val segments = safeSegments(relativePath)
+                require(segments.last().substringAfterLast('.', "").lowercase() in setOf("txt", "md", "json", "csv", "xml", "html", "css", "js", "kt", "py")) { "پسوند فایل در فهرست مجاز نیست." }
+                val file = resolveDocument(root, relativePath)
+                require(file.isFile) { "فایل موجود نیست یا مسیر به پوشه اشاره می‌کند." }
+                val bytes = arguments.getString("content").toByteArray(Charsets.UTF_8)
+                require(bytes.size <= MAX_FILE_BYTES) { "محتوای جدید از 256 کیلوبایت بیشتر است." }
+                context.contentResolver.openOutputStream(file.uri, "wt")?.use { it.write(bytes) }
+                    ?: error("امکان بازنویسی فایل وجود ندارد.")
+                require(file.length() == bytes.size.toLong()) { "بازنویسی انجام شد اما بررسی اندازه فایل موفق نبود." }
+                return AgentToolResult("محتوای فایل جایگزین شد: $relativePath", verified = true, JSONObject().put("bytes", file.length()))
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
                 name = "delete_selected_phone_file",
                 description = "یک فایل مشخص را از پوشه انتخاب‌شده کاربر حذف می‌کند. این عملیات برگشت‌ناپذیر است و حتماً پیش از اجرا تأیید صریح کاربر لازم دارد؛ پوشه‌ها حذف نمی‌شوند.",
                 requiresApproval = true,
