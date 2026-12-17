@@ -37,6 +37,7 @@ import com.dastjerdi.phoneassistant.accessibility.PhoneControlAccessibilityServi
 import com.dastjerdi.phoneassistant.data.AssistantSettings
 import com.dastjerdi.phoneassistant.data.SecureVault
 import com.dastjerdi.phoneassistant.data.AiConfig
+import com.dastjerdi.phoneassistant.data.OpenJarvisSettings
 import com.dastjerdi.phoneassistant.data.AssistantTask
 import com.dastjerdi.phoneassistant.data.WorkspaceAccess
 import com.dastjerdi.phoneassistant.data.TaskDatabase
@@ -253,6 +254,7 @@ private fun AssistantScreen(
     var instruction by remember { mutableStateOf("") }
     var priority by remember { mutableIntStateOf(1) }
     var showSettings by remember { mutableStateOf(false) }
+    var showOpenJarvisSettings by remember { mutableStateOf(false) }
     var showTools by remember { mutableStateOf(false) }
     val bg = Color(0xFF212121)
     val panel = Color(0xFF2F2F2F)
@@ -289,6 +291,9 @@ private fun AssistantScreen(
                     Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(if (accessibilityEnabled) "کنترل رابط گوشی فعال است" else "کنترل رابط گوشی غیرفعال است", color = Color.White, style = MaterialTheme.typography.titleSmall)
                         Text("بزغاله می‌تواند برنامه‌ها را شناسایی کند و زنجیره‌ای از کارهای عادی را با یک تأیید اجرا کند؛ عملیات حساس مثل پرداخت، ارسال و حذف تأیید جداگانه می‌خواهند.", color = Color(0xFFB8B8B8), style = MaterialTheme.typography.bodySmall)
+                        val jarvisConfig = remember { OpenJarvisSettings(androidx.compose.ui.platform.LocalContext.current).config() }
+                        Text(if (jarvisConfig.enabled && jarvisConfig.hasToken) "سرور OpenJarvis متصل و آماده استفاده است" else "سرور OpenJarvis اختیاری است؛ برای عامل‌های چندگانه، حافظه و کانال‌های راه دور به یک سرور HTTPS نیاز دارد.", color = Color(0xFFAAAAAA), style = MaterialTheme.typography.labelSmall)
+                        OutlinedButton(onClick = { showOpenJarvisSettings = true }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم اتصال OpenJarvis") }
                         OutlinedButton(onClick = onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
                             Text(if (accessibilityEnabled) "مدیریت دسترسی گوشی" else "فعال‌سازی کنترل گوشی")
                         }
@@ -416,6 +421,7 @@ private fun AssistantScreen(
         onSave = { endpoint, model, key, consent, fileContentConsent -> if (onSaveAi(endpoint, model, key, consent, fileContentConsent)) showSettings = false },
         onClearKey = onClearKey
     )
+    if (showOpenJarvisSettings) OpenJarvisConnectionDialog(onDismiss = { showOpenJarvisSettings = false })
 }
 
 @Composable
@@ -488,6 +494,55 @@ private fun AiSettingsDialog(
         dismissButton = {
             Row {
                 if (current.hasKey) TextButton(onClick = onClearKey) { Text("پاک‌کردن کلید") }
+                TextButton(onClick = onDismiss) { Text("انصراف") }
+            }
+        }
+    )
+}
+
+
+@Composable
+private fun OpenJarvisConnectionDialog(onDismiss: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val settings = remember { OpenJarvisSettings(context) }
+    val current = remember { settings.config() }
+    var enabled by remember { mutableStateOf(current.enabled) }
+    var baseUrl by remember { mutableStateOf(current.baseUrl) }
+    var token by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("اتصال بزغاله به OpenJarvis") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("این اتصال، سرور مستقل OpenJarvis را به ابزارهای بزغاله وصل می‌کند. سرور باید جداگانه روی رایانه یا سرور اینترنتی نصب و اجرا شده باشد؛ اجرای کامل OpenJarvis داخل گوشی انجام نمی‌شود.", style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(value = baseUrl, onValueChange = { baseUrl = it }, label = { Text("دامنه اصلی سرور HTTPS") }, placeholder = { Text("https://jarvis.example.com") }, singleLine = true)
+                OutlinedTextField(value = token, onValueChange = { token = it }, label = { Text("کلید API سرور (خالی = حفظ کلید قبلی)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = enabled, onCheckedChange = { enabled = it })
+                    Text("فعال‌کردن اتصال OpenJarvis", style = MaterialTheme.typography.bodySmall)
+                }
+                Text(if (current.hasToken) "کلید قبلی به‌صورت رمزگذاری‌شده روی گوشی ذخیره شده است." else "هنوز کلید API ذخیره نشده است.", style = MaterialTheme.typography.labelSmall)
+                Text("برای ایمنی، فقط دامنه عمومی HTTPS پذیرفته می‌شود. کلید سرور را در چت نفرست؛ در همین بخش وارد کن.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val result = runCatching { settings.save(enabled, baseUrl, token) }
+                if (result.isSuccess) {
+                    android.widget.Toast.makeText(context, if (enabled) "اتصال OpenJarvis ذخیره شد." else "اتصال OpenJarvis غیرفعال شد.", android.widget.Toast.LENGTH_LONG).show()
+                    onDismiss()
+                } else {
+                    android.widget.Toast.makeText(context, result.exceptionOrNull()?.localizedMessage ?: "ذخیره اتصال ناموفق بود.", android.widget.Toast.LENGTH_LONG).show()
+                }
+            }) { Text("ذخیره اتصال") }
+        },
+        dismissButton = {
+            Row {
+                if (current.enabled || current.hasToken) TextButton(onClick = {
+                    settings.disconnect()
+                    android.widget.Toast.makeText(context, "اتصال و کلید OpenJarvis پاک شد.", android.widget.Toast.LENGTH_SHORT).show()
+                    onDismiss()
+                }) { Text("قطع و پاک‌کردن") }
                 TextButton(onClick = onDismiss) { Text("انصراف") }
             }
         }
