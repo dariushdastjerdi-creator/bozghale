@@ -36,6 +36,12 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val attachmentAnalysis = attachmentText?.let(LocalTextAnalyzer::analyze)
             val config = AssistantSettings(applicationContext).config()
             val onlineAiAllowed = config.consent && config.hasKey
+            if (approvedPending && !onlineAiAllowed) {
+                val detail = "برای اجرای عملیات تأییدشده، اتصال هوش مصنوعی و رضایت ارسال دستور باید فعال باشد؛ هیچ عملیاتی اجرا نشد."
+                dao.updateTask(taskId, "نیازمند تنظیم اتصال", detail)
+                TaskNotifier.show(applicationContext, taskId, "تنظیم اتصال لازم است", detail, false)
+                return@withContext Result.success()
+            }
             var onlineAiUsed = false
             var onlineAiAttempted = false
             var aiFallbackNote = ""
