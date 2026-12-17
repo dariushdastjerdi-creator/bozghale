@@ -36,6 +36,31 @@ class AppWorkspaceTools(context: Context) {
         })
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
+                name = "create_workspace_text_file",
+                description = "یک فایل متنی جدید در فضای خصوصی برنامه می‌سازد. فایل موجود را بازنویسی نمی‌کند؛ فقط UTF-8 و حداکثر 256 کیلوبایت.",
+                parametersJson = """{"type":"object","properties":{"relative_path":{"type":"string","description":"مسیر نسبی فایل جدید، مانند reports/result.md"},"content":{"type":"string","description":"متن فایل"}},"required":["relative_path","content"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val relativePath = arguments.getString("relative_path")
+                require(relativePath.isNotBlank() && relativePath.length <= 240) { "مسیر فایل نامعتبر است." }
+                val content = arguments.getString("content")
+                val bytes = content.toByteArray(Charsets.UTF_8)
+                require(bytes.size <= MAX_FILE_BYTES) { "محتوای فایل از 256 کیلوبایت بیشتر است." }
+                val file = resolve(relativePath)
+                require(file.extension.lowercase() in setOf("txt", "md", "json", "csv", "xml", "html", "css", "js", "kt", "py")) { "پسوند فایل در فهرست مجاز نیست." }
+                require(!file.exists()) { "فایل از قبل وجود دارد؛ برای جلوگیری از بازنویسی، نام دیگری انتخاب کن." }
+                val parent = file.parentFile ?: error("پوشه مقصد نامعتبر است.")
+                require(parent.isDirectory) { "پوشه مقصد وجود ندارد؛ ابتدا پوشه را در workspace بساز." }
+                file.writeBytes(bytes)
+                return AgentToolResult(
+                    "فایل جدید ساخته شد: " + relativePath + " (" + file.length() + " بایت).",
+                    verified = file.isFile && file.length() == bytes.size.toLong(),
+                    JSONObject().put("relative_path", relativePath).put("bytes", file.length())
+                )
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
                 name = "search_public_sources",
                 description = "برای یک عبارت عمومی، ویکی‌پدیای فارسی، ویکی‌داده و Crossref را جست‌وجو می‌کند. فقط عبارت جست‌وجو ارسال می‌شود؛ هیچ فایل یا داده خصوصی ارسال نمی‌شود.",
                 parametersJson = """{"type":"object","properties":{"query":{"type":"string","description":"عبارت عمومی جست‌وجو، حداکثر 180 نویسه"}},"required":["query"],"additionalProperties":false}"""
