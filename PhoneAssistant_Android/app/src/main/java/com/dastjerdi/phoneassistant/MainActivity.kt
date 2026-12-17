@@ -55,7 +55,7 @@ import java.util.concurrent.TimeUnit
 class MainActivity : ComponentActivity() {
     private val dao by lazy { TaskDatabase.get(this).taskDao() }
     private var pendingReport = ""
-    private var accessibilityEnabled by mutableStateOf(PhoneControlAccessibilityService.isEnabled(this))
+    private var accessibilityEnabled by mutableStateOf(false)
     private var allFilesAccess by mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager())
     private var selectedAttachment by mutableStateOf<Uri?>(null)
     private var selectedWorkspaceTree by mutableStateOf<Uri?>(null)
