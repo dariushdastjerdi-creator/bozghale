@@ -27,7 +27,7 @@ class SecureVault(context: Context) {
             .apply()
     }
 
-    fun readApiKey(): String? = runCatching {
+    fun saveApiKey(value: String, profile: String) = saveSecret("api_${profileKey(profile)}", alias, value)\n    fun readApiKey(profile: String): String? = readSecret("api_${profileKey(profile)}", alias)\n    fun clearApiKey(profile: String) {\n        val prefix = "api_${profileKey(profile)}"\n        prefs.edit().remove("${prefix}_cipher").remove("${prefix}_iv").apply()\n    }\n\n    private fun profileKey(profile: String): String =\n        java.security.MessageDigest.getInstance("SHA-256")\n            .digest(profile.trim().toByteArray(Charsets.UTF_8))\n            .take(12).joinToString("") { "%02x".format(it) }\n\n    fun readApiKey(): String? = runCatching {
         val encrypted = prefs.getString("api_key_cipher", null) ?: return null
         val iv = prefs.getString("api_key_iv", null) ?: return null
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
