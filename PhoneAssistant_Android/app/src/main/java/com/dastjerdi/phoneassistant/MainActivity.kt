@@ -102,14 +102,20 @@ class MainActivity : ComponentActivity() {
             appendLine("گزارش وظیفه بزغاله")
             appendLine("تاریخ ثبت: $date")
             appendLine("وضعیت: ${task.status}")
-            appendLine("\nدستور کاربر:\n${task.instruction}")
-            appendLine("\nجزئیات:\n${task.detail}")
-            appendLine("\nمراحل:")
+            appendLine("
+دستور کاربر:
+${task.instruction}")
+            appendLine("
+جزئیات:
+${task.detail}")
+            appendLine("
+مراحل:")
             steps.forEachIndexed { index, step ->
                 appendLine("${index + 1}. ${step.title} — ${step.status}")
                 if (step.detail.isNotBlank()) appendLine("   ${step.detail}")
             }
-            appendLine("\nاین گزارش وضعیت واقعی قابلیت‌های فعال برنامه را منعکس می‌کند.")
+            appendLine("
+این گزارش وضعیت واقعی قابلیت‌های فعال برنامه را منعکس می‌کند.")
         }
     }
 
@@ -455,7 +461,16 @@ private fun AiSettingsDialog(
                     Checkbox(checked = fileContentConsent, onCheckedChange = { fileContentConsent = it })
                     Text("اجازه می‌دهم نام و محتوای فایل‌هایی که عامل از پوشه انتخابی می‌خواند نیز برای پردازش به سرویس هوش مصنوعی ارسال شود.", style = MaterialTheme.typography.bodySmall)
                 }
-                HorizontalDivider()\n                Text("اتصال GitHub برای خواندن مخزن و ثبت تغییرات", style = MaterialTheme.typography.titleSmall)\n                OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, label = { Text("GitHub fine-grained token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())\n                Text(if (githubConfigured) "توکن GitHub به‌صورت رمزگذاری‌شده روی گوشی ذخیره شده است." else "GitHub هنوز متصل نشده است.", style = MaterialTheme.typography.labelSmall)\n                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {\n                    OutlinedButton(onClick = { if (githubToken.isNotBlank()) { SecureVault(context).saveGitHubToken(githubToken.trim()); githubToken = ""; githubConfigured = true } }, enabled = githubToken.isNotBlank()) { Text("ذخیره توکن GitHub") }\n                    if (githubConfigured) TextButton(onClick = { SecureVault(context).clearGitHubToken(); githubConfigured = false }) { Text("قطع اتصال") }\n                }\n                Text("برای GitHub یک Fine-grained Personal Access Token فقط با دسترسی مخزن موردنیاز بساز. برای خواندن Contents دسترسی Read و برای ثبت فایل/PR دسترسی Contents و Pull requests با Write لازم است. عملیات نوشتن و ساخت PR در هر بار نیازمند تأیید داخل بزغاله است.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)\n                Text("کلید با Android Keystore رمزگذاری می‌شود؛ آن را در چت برای هیچ‌کس نفرست. فقط از کلید و حسابی استفاده کن که مجاز به استفاده از آن هستی؛ محدودیت سنی یا پرداختی سرویس را دور نزن. هزینه و سیاست حریم خصوصی به ارائه‌دهنده بستگی دارد.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                HorizontalDivider()
+                Text("اتصال GitHub برای خواندن مخزن و ثبت تغییرات", style = MaterialTheme.typography.titleSmall)
+                OutlinedTextField(value = githubToken, onValueChange = { githubToken = it }, label = { Text("GitHub fine-grained token") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Text(if (githubConfigured) "توکن GitHub به‌صورت رمزگذاری‌شده روی گوشی ذخیره شده است." else "GitHub هنوز متصل نشده است.", style = MaterialTheme.typography.labelSmall)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { if (githubToken.isNotBlank()) { SecureVault(context).saveGitHubToken(githubToken.trim()); githubToken = ""; githubConfigured = true } }, enabled = githubToken.isNotBlank()) { Text("ذخیره توکن GitHub") }
+                    if (githubConfigured) TextButton(onClick = { SecureVault(context).clearGitHubToken(); githubConfigured = false }) { Text("قطع اتصال") }
+                }
+                Text("برای GitHub یک Fine-grained Personal Access Token فقط با دسترسی مخزن موردنیاز بساز. برای خواندن Contents دسترسی Read و برای ثبت فایل/PR دسترسی Contents و Pull requests با Write لازم است. عملیات نوشتن و ساخت PR در هر بار نیازمند تأیید داخل بزغاله است.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("کلید با Android Keystore رمزگذاری می‌شود؛ آن را در چت برای هیچ‌کس نفرست. فقط از کلید و حسابی استفاده کن که مجاز به استفاده از آن هستی؛ محدودیت سنی یا پرداختی سرویس را دور نزن. هزینه و سیاست حریم خصوصی به ارائه‌دهنده بستگی دارد.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
         confirmButton = { TextButton(onClick = { onSave(endpoint, model, apiKey, consent, fileContentConsent) }) { Text("ذخیره") } },
