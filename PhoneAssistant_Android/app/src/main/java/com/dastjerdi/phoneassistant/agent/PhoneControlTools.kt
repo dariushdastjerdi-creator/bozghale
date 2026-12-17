@@ -4,12 +4,92 @@ import android.content.Context
 import android.content.Intent
 import com.dastjerdi.phoneassistant.accessibility.PhoneControlAccessibilityService
 import org.json.JSONObject
+import kotlinx.coroutines.delay
 
 /** Narrow, individually approved controls for the currently visible Android UI. */
 class PhoneControlTools(context: Context) {
     private val context = context.applicationContext
 
     fun registerInto(registry: AgentToolRegistry) {
+
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "run_phone_workflow",
+                description = "یک زنجیره کامل از اقدامات عادی روی گوشی را با یک تأیید کاربر اجرا می‌کند؛ تا 16 گام شامل بازکردن برنامه، بازکردن سایت HTTPS، بررسی صفحه، لمس عنصر، تایپ متن، پیمایش، بازگشت و مکث. از این ابزار برای انجام چندمرحله‌ای کار در برنامه‌ها استفاده کن تا برای هر لمس تأیید جداگانه لازم نباشد. پیش از اجرا، فهرست گام‌ها برای کاربر نمایش داده می‌شود. پرداخت، ارسال پیام/محتوا و حذف فایل همچنان باید جداگانه تأیید شوند.",
+                requiresApproval = true,
+                parametersJson = """{"type":"object","properties":{"actions":{"type":"array","minItems":1,"maxItems":16,"items":{"type":"object","properties":{"action":{"type":"string","enum":["open_app","open_website","inspect","tap_text","tap_view_id","type_text","scroll","back","wait"]},"package_name":{"type":"string"},"url":{"type":"string"},"text":{"type":"string"},"view_id":{"type":"string"},"direction":{"type":"string","enum":["forward","backward"]},"milliseconds":{"type":"integer","minimum":250,"maximum":5000}},"required":["action"],"additionalProperties":false}},"required":["actions"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val actions = arguments.getJSONArray("actions")
+                require(actions.length() in 1..16) { "زنجیره باید بین 1 تا 16 گام داشته باشد." }
+                val results = org.json.JSONArray()
+                var completed = 0
+                var stoppedEarly = false
+                for (index in 0 until actions.length()) {
+                    val item = actions.getJSONObject(index)
+                    val action = item.getString("action")
+                    try {
+                        val output = when (action) {
+                            "open_app" -> PhoneControlAccessibilityService.executeApproved(
+                                "open_app", JSONObject().put("package_name", item.getString("package_name"))
+                            ).also { delay(1200) }
+                            "open_website" -> PhoneControlAccessibilityService.executeApproved(
+                                "open_website", JSONObject().put("url", item.getString("url"))
+                            ).also { delay(2200) }
+                            "inspect" -> PhoneControlAccessibilityService.executeApproved("describe_active_screen", JSONObject())
+                            "tap_text" -> PhoneControlAccessibilityService.executeApproved(
+                                "tap_visible_text", JSONObject().put("text", item.getString("text"))
+                            ).also { delay(650) }
+                            "tap_view_id" -> PhoneControlAccessibilityService.executeApproved(
+                                "tap_view_id", JSONObject().put("view_id", item.getString("view_id"))
+                            ).also { delay(650) }
+                            "type_text" -> PhoneControlAccessibilityService.executeApproved(
+                                "enter_text", JSONObject().put("text", item.getString("text"))
+                            )
+                            "scroll" -> PhoneControlAccessibilityService.executeApproved(
+                                "scroll_screen", JSONObject().put("direction", item.getString("direction"))
+                            ).also { delay(500) }
+                            "back" -> PhoneControlAccessibilityService.executeApproved("press_back", JSONObject()).also { delay(500) }
+                            "wait" -> {
+                                val ms = item.optInt("milliseconds", 700)
+                                require(ms in 250..5000) { "زمان مکث باید بین 250 تا 5000 میلی‌ثانیه باشد." }
+                                delay(ms.toLong())
+                                "مکث ${ms} میلی‌ثانیه‌ای انجام شد."
+                            }
+                            else -> error("گام ناشناخته است: $action")
+                        }
+                        results.put(JSONObject().put("step", index + 1).put("action", action).put("status", "done").put("result", output.take(5000)))
+                        completed++
+                    } catch (error: Exception) {
+                        results.put(JSONObject().put("step", index + 1).put("action", action).put("status", "failed")
+                            .put("error", error.localizedMessage ?: "خطای اجرای گام"))
+                        stoppedEarly = true
+                        break
+                    }
+                }
+                val report = JSONObject().put("completed_actions", completed)
+                    .put("total_actions", actions.length())
+                    .put("stopped_early", stoppedEarly)
+                    .put("results", results)
+                return AgentToolResult(report.toString(), verified = !stoppedEarly && completed == actions.length())
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "open_uncensored_ilm",
+                description = "وب‌سایت uncensored-ilm.vercel.app را در مرورگر گوشی باز می‌کند تا عامل بتواند با رابط قابل‌مشاهده آن کار کند. این وب‌سایت به‌عنوان رابط وب متصل می‌شود، نه API مدل؛ API مستند و قابل‌تأییدی برای آن در دسترس نیست.",
+                requiresApproval = true,
+                parametersJson = """{"type":"object","properties":{},"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult =
+                AgentToolResult(
+                    PhoneControlAccessibilityService.executeApproved(
+                        "open_website", JSONObject().put("url", "https://uncensored-ilm.vercel.app")
+                    ),
+                    verified = false
+                )
+        })
+
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
                 name = "describe_active_screen",
