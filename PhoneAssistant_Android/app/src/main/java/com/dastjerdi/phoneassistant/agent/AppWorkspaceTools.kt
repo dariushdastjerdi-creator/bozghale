@@ -1,7 +1,6 @@
 package com.dastjerdi.phoneassistant.agent
 
 import android.content.Context
-import android.net.Uri
 import androidx.documentfile.provider.DocumentFile
 import com.dastjerdi.phoneassistant.data.WorkspaceAccess
 import org.json.JSONArray
@@ -48,7 +47,7 @@ class AppWorkspaceTools(context: Context) {
                 val root = selectedTree() ?: error("کاربر هنوز پوشه کاری گوشی را انتخاب نکرده است.")
                 val file = resolveDocument(root, arguments.getString("relative_path"))
                 require(file.isFile) { "فایل وجود ندارد یا پوشه است." }
-                require(file.length() in 1..MAX_FILE_BYTES) { "اندازه فایل خارج از محدوده مجاز است." }
+                require(file.length() <= MAX_FILE_BYTES) { "اندازه فایل خارج از محدوده مجاز است." }
                 val bytes = context.contentResolver.openInputStream(file.uri)?.use { input ->
                     val output = java.io.ByteArrayOutputStream()
                     val buffer = ByteArray(8192)
@@ -189,7 +188,7 @@ class AppWorkspaceTools(context: Context) {
     private fun safeSegments(path: String): List<String> {
         require(path.isNotBlank() && path.length <= 240) { "مسیر نسبی نامعتبر است." }
         val parts = path.split('/')
-        require(parts.size <= 12 && parts.all { it.isNotBlank() && it != "." && it != ".." && !it.contains('\\\\') }) {
+        require(parts.size <= 12 && parts.all { it.isNotBlank() && it != "." && it != ".." && !it.contains('\\') }) {
             "مسیر نسبی نامعتبر است."
         }
         return parts
