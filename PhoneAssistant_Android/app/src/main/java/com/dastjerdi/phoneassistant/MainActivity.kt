@@ -129,8 +129,8 @@ class MainActivity : ComponentActivity() {
                     AssistantScreen(
                         tasks = tasks,
                         aiConfig = aiConfig,
-                        onSaveAi = { endpoint, model, key, consent ->
-                            val result = runCatching { AssistantSettings(this@MainActivity).save(endpoint, model, key, consent) }
+                        onSaveAi = { endpoint, model, key, consent, fileContentConsent ->
+                            val result = runCatching { AssistantSettings(this@MainActivity).save(endpoint, model, key, consent, fileContentConsent) }
                             if (result.isSuccess) {
                                 aiConfig = AssistantSettings(this@MainActivity).config()
                                 Toast.makeText(this@MainActivity, "تنظیمات ذخیره شد.", Toast.LENGTH_SHORT).show()
@@ -209,7 +209,7 @@ class MainActivity : ComponentActivity() {
 private fun AssistantScreen(
     tasks: List<AssistantTask>,
     aiConfig: AiConfig,
-    onSaveAi: (String, String, String, Boolean) -> Boolean,
+    onSaveAi: (String, String, String, Boolean, Boolean) -> Boolean,
     onClearKey: () -> Unit,
     attachmentUri: Uri?,
     workspaceTreeUri: Uri?,
@@ -284,7 +284,7 @@ private fun AssistantScreen(
     if (showSettings) AiSettingsDialog(
         current = aiConfig,
         onDismiss = { showSettings = false },
-        onSave = { endpoint, model, key, consent -> if (onSaveAi(endpoint, model, key, consent)) showSettings = false },
+        onSave = { endpoint, model, key, consent, fileContentConsent -> if (onSaveAi(endpoint, model, key, consent, fileContentConsent)) showSettings = false },
         onClearKey = onClearKey
     )
 }
@@ -293,19 +293,20 @@ private fun AssistantScreen(
 private fun AiSettingsDialog(
     current: AiConfig,
     onDismiss: () -> Unit,
-    onSave: (String, String, String, Boolean) -> Unit,
+    onSave: (String, String, String, Boolean, Boolean) -> Unit,
     onClearKey: () -> Unit
 ) {
     var endpoint by remember(current) { mutableStateOf(current.endpoint) }
     var model by remember(current) { mutableStateOf(current.model) }
     var apiKey by remember { mutableStateOf("") }
     var consent by remember(current) { mutableStateOf(current.consent) }
+    var fileContentConsent by remember(current) { mutableStateOf(current.fileContentConsent) }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("اتصال هوش مصنوعی") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("سرویس سازگار با API استاندارد OpenAI. نشانی پایه (مثل https://api.example.com/v1) یا نشانی کامل /chat/completions پذیرفته می‌شود. پیش‌فرض: Groq.", style = MaterialTheme.typography.bodySmall)
+                Text("سرویس سازگار با API استاندارد OpenAI. نشانی پایه (مثل https://api.example.com/v1) یا نشانی کامل /chat/completions پذیرفته می‌شود. پیش‌فرض: Groq. ارسال فایل‌ها رضایت جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("نشانی پایه یا کامل API") }, singleLine = true)
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text(if (current.hasKey) "کلید جدید (خالی = حفظ کلید قبلی)" else "کلید API") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
@@ -314,10 +315,14 @@ private fun AiSettingsDialog(
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("اجازه می‌دهم متن دستورها برای پردازش به سرویس ثالث ارسال شود.", style = MaterialTheme.typography.bodySmall)
                 }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = fileContentConsent, onCheckedChange = { fileContentConsent = it })
+                    Text("اجازه می‌دهم نام و محتوای فایل‌هایی که عامل از پوشه انتخابی می‌خواند نیز برای پردازش به سرویس هوش مصنوعی ارسال شود.", style = MaterialTheme.typography.bodySmall)
+                }
                 Text("کلید با Android Keystore رمزگذاری می‌شود؛ آن را در چت برای هیچ‌کس نفرست. فقط از کلید و حسابی استفاده کن که مجاز به استفاده از آن هستی؛ محدودیت سنی یا پرداختی سرویس را دور نزن. هزینه و سیاست حریم خصوصی به ارائه‌دهنده بستگی دارد.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         },
-        confirmButton = { TextButton(onClick = { onSave(endpoint, model, apiKey, consent) }) { Text("ذخیره") } },
+        confirmButton = { TextButton(onClick = { onSave(endpoint, model, apiKey, consent, fileContentConsent) }) { Text("ذخیره") } },
         dismissButton = {
             Row {
                 if (current.hasKey) TextButton(onClick = onClearKey) { Text("پاک‌کردن کلید") }
