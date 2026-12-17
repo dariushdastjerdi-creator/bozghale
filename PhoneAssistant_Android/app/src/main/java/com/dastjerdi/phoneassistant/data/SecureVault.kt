@@ -14,6 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 class SecureVault(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences("secure_settings", Context.MODE_PRIVATE)
     private val alias = "bozghale_api_key_v1"
+    private val githubAlias = "bozghale_github_token_v1"
 
     fun saveApiKey(value: String) {
         if (value.isBlank()) { clearApiKey(); return }
@@ -31,6 +32,28 @@ class SecureVault(context: Context) {
         val iv = prefs.getString("api_key_iv", null) ?: return null
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
+        String(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)), Charsets.UTF_8)
+    }.getOrNull()
+
+
+    fun saveGitHubToken(value: String) = saveSecret("github_token", githubAlias, value)
+    fun readGitHubToken(): String? = readSecret("github_token", githubAlias)
+    fun clearGitHubToken() { prefs.edit().remove("github_token_cipher").remove("github_token_iv").apply() }
+
+    private fun saveSecret(prefix: String, keyAlias: String, value: String) {
+        if (value.isBlank()) return
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey(keyAlias))
+        val encrypted = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        prefs.edit().putString("${prefix}_cipher", Base64.encodeToString(encrypted, Base64.NO_WRAP))
+            .putString("${prefix}_iv", Base64.encodeToString(cipher.iv, Base64.NO_WRAP)).apply()
+    }
+
+    private fun readSecret(prefix: String, keyAlias: String): String? = runCatching {
+        val encrypted = prefs.getString("${prefix}_cipher", null) ?: return null
+        val iv = prefs.getString("${prefix}_iv", null) ?: return null
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE, getOrCreateKey(keyAlias), GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
         String(cipher.doFinal(Base64.decode(encrypted, Base64.NO_WRAP)), Charsets.UTF_8)
     }.getOrNull()
 
