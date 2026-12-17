@@ -12,6 +12,37 @@ class PhoneControlTools(context: Context) {
     fun registerInto(registry: AgentToolRegistry) {
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
+                name = "describe_active_screen",
+                description = "ساختار قابل‌دسترسی صفحه باز فعلی را می‌خواند تا عامل بتواند دکمه‌ها، متن‌ها و کادرهای ورودی را تشخیص دهد. برای حفظ حریم خصوصی هر بار تأیید کاربر لازم است.",
+                requiresApproval = true,
+                parametersJson = """{"type":"object","properties":{},"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult =
+                AgentToolResult(PhoneControlAccessibilityService.executeApproved("describe_active_screen", arguments), verified = false)
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "tap_view_id",
+                description = "عنصر رابط کاربری را با شناسه منبع دقیق که از بررسی صفحه به دست آمده لمس می‌کند. هر بار نیازمند تأیید کاربر است.",
+                requiresApproval = true,
+                parametersJson = """{"type":"object","properties":{"view_id":{"type":"string","description":"شناسه کامل view از خروجی بررسی صفحه"}},"required":["view_id"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult =
+                AgentToolResult(PhoneControlAccessibilityService.executeApproved("tap_view_id", arguments), verified = false)
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                name = "press_back",
+                description = "فرمان بازگشت اندروید را در برنامه فعال اجرا می‌کند. هر بار نیازمند تأیید کاربر است.",
+                requiresApproval = true,
+                parametersJson = """{"type":"object","properties":{},"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult =
+                AgentToolResult(PhoneControlAccessibilityService.executeApproved("press_back", arguments), verified = false)
+        })
+
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
                 name = "list_installed_apps",
                 description = "فهرست برنامه‌های قابل‌اجرا و نصب‌شده گوشی را همراه نام و شناسه بسته برمی‌گرداند تا عامل بتواند برنامه درست را پیدا و با تأیید کاربر باز کند.",
                 parametersJson = """{"type":"object","properties":{},"additionalProperties":false}"""
