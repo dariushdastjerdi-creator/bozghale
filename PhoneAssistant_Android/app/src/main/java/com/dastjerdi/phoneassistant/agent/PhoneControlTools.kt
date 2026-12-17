@@ -2,6 +2,7 @@ package com.dastjerdi.phoneassistant.agent
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import com.dastjerdi.phoneassistant.accessibility.PhoneControlAccessibilityService
 import org.json.JSONObject
 import kotlinx.coroutines.delay
@@ -131,16 +132,19 @@ class PhoneControlTools(context: Context) {
                 parametersJson = """{"type":"object","properties":{},"additionalProperties":false}"""
             )
             override suspend fun execute(arguments: JSONObject): AgentToolResult {
-                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                val apps = context.packageManager.queryIntentActivities(intent, 0)
-                    .mapNotNull { info ->
-                        val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
-                        val label = info.loadLabel(context.packageManager)?.toString()?.take(100) ?: packageName
-                        JSONObject().put("name", label).put("package_name", packageName)
+                val apps = context.packageManager.getInstalledApplications(PackageManager.GET_META_DATA)
+                    .map { info ->
+                        val packageName = info.packageName
+                        val label = runCatching { info.loadLabel(context.packageManager)?.toString() }.getOrNull()
+                            ?.take(100) ?: packageName
+                        JSONObject()
+                            .put("name", label)
+                            .put("package_name", packageName)
+                            .put("enabled", info.enabled)
+                            .put("launchable", context.packageManager.getLaunchIntentForPackage(packageName) != null)
                     }
-                    .distinctBy { it.optString("package_name") }
                     .sortedBy { it.optString("name").lowercase() }
-                    .take(300)
+                    .take(600)
                 return AgentToolResult(JSONObject().put("count", apps.size).put("apps", org.json.JSONArray(apps)).toString(), verified = true)
             }
         })
