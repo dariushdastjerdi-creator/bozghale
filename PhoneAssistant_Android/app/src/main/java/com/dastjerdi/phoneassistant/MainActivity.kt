@@ -451,8 +451,8 @@ private fun AiSettingsDialog(
                 Text("پس از راه‌اندازی FreeLLMAPI روی سرور و فعال‌کردن HTTPS، دامنه نمونه را با نشانی واقعی سرور جایگزین کن. کلید یکپارچه را از بخش Keys در داشبورد FreeLLMAPI بگیر.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("نشانی پایه یا کامل API") }, singleLine = true)
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
-                OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text(if (current.hasKey) "کلید جدید (خالی = حفظ کلید قبلی)" else "کلید API") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
-                Text(if (current.hasKey) "یک کلید رمزگذاری‌شده روی دستگاه ذخیره شده است." else "هنوز کلیدی ذخیره نشده است.", style = MaterialTheme.typography.labelSmall)
+                OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("کلید API این ارائه‌دهنده (خالی = حفظ کلید ذخیره‌شده همین ارائه‌دهنده)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
+                Text("کلید هر ارائه‌دهنده جداگانه و رمزگذاری‌شده روی دستگاه نگهداری می‌شود."), style = MaterialTheme.typography.labelSmall)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(checked = consent, onCheckedChange = { consent = it })
                     Text("اجازه می‌دهم متن دستورها برای پردازش به سرویس ثالث ارسال شود.", style = MaterialTheme.typography.bodySmall)
