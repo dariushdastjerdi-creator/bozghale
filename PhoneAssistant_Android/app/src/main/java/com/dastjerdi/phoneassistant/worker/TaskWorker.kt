@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
         val taskId = inputData.getString("task_id") ?: return@withContext Result.failure()
+        val approvedPending = inputData.getBoolean("approved_pending", false)
         val dao = TaskDatabase.get(applicationContext).taskDao()
         val task = dao.getTask(taskId) ?: return@withContext Result.failure()
         if (isStopped) return@withContext Result.failure()
@@ -52,7 +53,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                         maxSteps = 12,
                         maxRetries = 1
                     )
-                    val report = engine.run(taskId, task.instruction)
+                    val report = engine.run(taskId, task.instruction, approvedPending)
                     when (report.status) {
                         AgentRunStatus.COMPLETED -> {
                             onlineAiUsed = true
@@ -62,7 +63,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                             }.ifEmpty { listOf("تحلیل و پاسخ عامل هوشمند") } + "پاسخ نهایی عامل"
                         }
                         AgentRunStatus.AWAITING_APPROVAL -> {
-                            val detail = "عامل برای اجرای ابزار ${report.pendingTool} متوقف شد. نقطه بازیابی ذخیره شده است؛ تا زمان ساخت رابط تأیید، هیچ عملیات معلقی اجرا نمی‌شود."
+                            val detail = "عامل درخواست اجرای ابزار «${report.pendingTool}» را دارد. آرگومان‌ها: ${report.pendingArguments?.toString(2) ?: "{}"}\nبا زدن دکمه تأیید، همین عملیات اجرا می‌شود."
                             dao.updateTask(taskId, "در انتظار تأیید کاربر", detail)
                             TaskNotifier.show(applicationContext, taskId, "تأیید کاربر لازم است", detail, false)
                             return@withContext Result.success()
