@@ -9,6 +9,7 @@ import java.net.InetAddress
 import java.net.URI
 import java.net.URL
 import java.net.URLDecoder
+import java.io.ByteArrayOutputStream
 import java.net.URLEncoder
 
 /**
@@ -65,7 +66,7 @@ class WebResearchTools {
                     require(type.contains("text/html") || type.contains("text/plain") || type.contains("application/xhtml+xml")) {
                         "فقط صفحه HTML یا متن ساده پشتیبانی می‌شود."
                     }
-                    val raw = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(1_500_000) }
+                    val raw = connection.inputStream.use { readBounded(it, 1_500_000) }
                     val title = Regex("""(?is)<title[^>]*>(.*?)</title>""").find(raw)?.groupValues?.get(1)?.let(::cleanHtml).orEmpty()
                     val withoutNoise = raw
                         .replace(Regex("""(?is)<(script|style|noscript|svg)[^>]*>.*?</\1>"""), " ")
@@ -92,10 +93,24 @@ class WebResearchTools {
             require(connection.contentType.orEmpty().lowercase().let { it.contains("text/html") || it.contains("text/plain") }) {
                 "پاسخ سرویس جست‌وجو متن HTML یا ساده نیست."
             }
-            return connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText().take(maxChars) }
+            return connection.inputStream.use { readBounded(it, maxChars) }
         } finally {
             connection.disconnect()
         }
+    }
+
+
+    private fun readBounded(input: java.io.InputStream, maxBytes: Int): String {
+        val output = ByteArrayOutputStream()
+        val buffer = ByteArray(8192)
+        var total = 0
+        while (total < maxBytes) {
+            val count = input.read(buffer, 0, minOf(buffer.size, maxBytes - total))
+            if (count < 0) break
+            output.write(buffer, 0, count)
+            total += count
+        }
+        return String(output.toByteArray(), Charsets.UTF_8)
     }
 
     private fun openConnection(target: String): HttpURLConnection =
