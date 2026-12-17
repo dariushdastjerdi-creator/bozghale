@@ -63,7 +63,13 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                             }.ifEmpty { listOf("تحلیل و پاسخ عامل هوشمند") } + "پاسخ نهایی عامل"
                         }
                         AgentRunStatus.AWAITING_APPROVAL -> {
-                            val detail = "عامل درخواست اجرای ابزار «${report.pendingTool}» را دارد. آرگومان‌ها: ${report.pendingArguments?.toString(2) ?: "{}"}\nبا زدن دکمه تأیید، همین عملیات اجرا می‌شود."
+                            val pendingArgs = report.pendingArguments ?: org.json.JSONObject()
+                            val pendingSummary = when (report.pendingTool) {
+                                "delete_selected_phone_file" -> "فایل هدف: ${pendingArgs.optString("relative_path")}"
+                                "replace_selected_phone_text_file" -> "فایل هدف: ${pendingArgs.optString("relative_path")}؛ اندازه محتوای جدید: ${pendingArgs.optString("content").toByteArray(Charsets.UTF_8).size} بایت"
+                                else -> "جزئیات ابزار در checkpoint خصوصی نگهداری شده است."
+                            }
+                            val detail = "عامل درخواست اجرای ابزار «${report.pendingTool}» را دارد. $pendingSummary\nبا زدن دکمه تأیید، همین عملیات اجرا می‌شود."
                             dao.updateTask(taskId, "در انتظار تأیید کاربر", detail)
                             TaskNotifier.show(applicationContext, taskId, "تأیید کاربر لازم است", detail, false)
                             return@withContext Result.success()
