@@ -23,9 +23,9 @@ class AssistantSettings(context: Context) {
     fun save(endpoint: String, model: String, apiKey: String, consent: Boolean, fileContentConsent: Boolean) {
         val previousEndpoint = prefs.getString("endpoint", defaultEndpoint) ?: defaultEndpoint
         if (prefs.getString("legacy_key_endpoint", null) == null && !vault.readApiKey().isNullOrBlank()) {
-            prefs.edit().putString("legacy_key_endpoint", previousEndpoint.trimEnd("/")).apply()
+            prefs.edit().putString("legacy_key_endpoint", previousEndpoint.trimEnd('/')).apply()
         }
-        val normalizedEndpoint = endpoint.trim().trimEnd("/")
+        val normalizedEndpoint = endpoint.trim().trimEnd('/')
         require(normalizedEndpoint.startsWith("https://")) { "نشانی سرویس باید با HTTPS شروع شود." }
         require(model.isNotBlank()) { "نام مدل خالی است." }
         prefs.edit().putString("endpoint", normalizedEndpoint)
@@ -36,7 +36,7 @@ class AssistantSettings(context: Context) {
 
     fun clearKey() {
         val endpoint = prefs.getString("endpoint", defaultEndpoint) ?: defaultEndpoint
-        val normalized = endpoint.trimEnd("/")
+        val normalized = endpoint.trimEnd('/')
         vault.clearApiKey(normalized)
         if (prefs.getString("legacy_key_endpoint", null) == normalized) vault.clearApiKey()
     }
@@ -47,7 +47,7 @@ class AssistantSettings(context: Context) {
     }
 
     private fun apiKeyFor(endpoint: String): String? {
-        val normalized = endpoint.trimEnd("/")
+        val normalized = endpoint.trimEnd('/')
         return vault.readApiKey(normalized) ?:
             if (prefs.getString("legacy_key_endpoint", null) == normalized) vault.readApiKey() else null
     }
