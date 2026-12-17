@@ -116,7 +116,7 @@ class AppWorkspaceTools(context: Context) {
                 require(file.isFile) { "فایل موجود نیست یا مسیر به پوشه اشاره می‌کند." }
                 val bytes = arguments.getString("content").toByteArray(Charsets.UTF_8)
                 require(bytes.size <= MAX_FILE_BYTES) { "محتوای جدید از 256 کیلوبایت بیشتر است." }
-                context.contentResolver.openOutputStream(file.uri, "wt")?.use { it.write(bytes) }
+                context.contentResolver.openOutputStream(file.uri, "w")?.use { it.write(bytes) }
                     ?: error("امکان بازنویسی فایل وجود ندارد.")
                 require(file.length() == bytes.size.toLong()) { "بازنویسی انجام شد اما بررسی اندازه فایل موفق نبود." }
                 return AgentToolResult("محتوای فایل جایگزین شد: $relativePath", verified = true, JSONObject().put("bytes", file.length()))
