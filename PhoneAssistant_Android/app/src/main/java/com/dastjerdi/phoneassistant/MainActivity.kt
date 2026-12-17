@@ -219,6 +219,7 @@ private fun AssistantScreen(
     onSubmit: (String, Int, String?) -> Unit,
     onCancel: (String) -> Unit,
     onApprove: (String) -> Unit,
+    onReject: (String) -> Unit,
     onRetry: (String) -> Unit,
     onExport: (AssistantTask, List<TaskStep>) -> Unit,
     onExportPdf: (AssistantTask, List<TaskStep>) -> Unit
