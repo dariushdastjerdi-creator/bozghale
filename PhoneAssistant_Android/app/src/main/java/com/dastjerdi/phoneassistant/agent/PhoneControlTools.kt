@@ -12,6 +12,27 @@ class PhoneControlTools(context: Context) {
     fun registerInto(registry: AgentToolRegistry) {
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
+                name = "list_installed_apps",
+                description = "فهرست برنامه‌های قابل‌اجرا و نصب‌شده گوشی را همراه نام و شناسه بسته برمی‌گرداند تا عامل بتواند برنامه درست را پیدا و با تأیید کاربر باز کند.",
+                parametersJson = """{"type":"object","properties":{},"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject): AgentToolResult {
+                val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                val apps = context.packageManager.queryIntentActivities(intent, 0)
+                    .mapNotNull { info ->
+                        val packageName = info.activityInfo?.packageName ?: return@mapNotNull null
+                        val label = info.loadLabel(context.packageManager)?.toString()?.take(100) ?: packageName
+                        JSONObject().put("name", label).put("package_name", packageName)
+                    }
+                    .distinctBy { it.optString("package_name") }
+                    .sortedBy { it.optString("name").lowercase() }
+                    .take(300)
+                return AgentToolResult(JSONObject().put("count", apps.size).put("apps", org.json.JSONArray(apps)).toString(), verified = true)
+            }
+        })
+
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
                 name = "open_installed_app",
                 description = "یک برنامه نصب‌شده را با شناسه بسته دقیق باز می‌کند. هر بار نیازمند تأیید صریح کاربر است.",
                 requiresApproval = true,
