@@ -45,7 +45,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                 onlineAiAttempted = true
                 try {
                     val registry = AgentToolRegistry()
-                    AppWorkspaceTools(applicationContext).registerInto(registry)
+                    AppWorkspaceTools(applicationContext, config.fileContentConsent).registerInto(registry)
                     val engine = AgentEngine(
                         brain = OpenAiToolCallingBrain(applicationContext, registry),
                         tools = registry,
