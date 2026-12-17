@@ -17,7 +17,7 @@ class AgentCheckpointStore(context: Context) {
                 .put("step", row.step)
                 .put("tool", row.toolName)
                 .put("arguments", row.arguments)
-                .put("output", row.output.take(12000))
+                .put("output", if (row.toolName in setOf("read_selected_phone_text_file", "read_workspace_file")) "[محتوای فایل در checkpoint ذخیره نشد؛ در صورت نیاز دوباره خوانده شود.]" else row.output.take(12000))
                 .put("verified", row.verified)
                 .put("error", row.error ?: JSONObject.NULL))
         }
