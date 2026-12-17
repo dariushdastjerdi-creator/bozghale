@@ -4,8 +4,12 @@ import android.content.Context
 import android.net.Uri
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
-import com.dastjerdi.phoneassistant.ai.AiPlanner
-import com.dastjerdi.phoneassistant.ai.CompatibleAiClient
+import com.dastjerdi.phoneassistant.agent.AgentEngine
+import com.dastjerdi.phoneassistant.agent.AgentRunStatus
+import com.dastjerdi.phoneassistant.agent.AgentToolRegistry
+import com.dastjerdi.phoneassistant.agent.AgentCheckpointStore
+import com.dastjerdi.phoneassistant.agent.AppWorkspaceTools
+import com.dastjerdi.phoneassistant.agent.OpenAiToolCallingBrain
 import com.dastjerdi.phoneassistant.data.AssistantSettings
 import com.dastjerdi.phoneassistant.data.TaskDatabase
 import com.dastjerdi.phoneassistant.data.TaskStep
@@ -34,16 +38,46 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             var onlineAiUsed = false
             var onlineAiAttempted = false
             var aiFallbackNote = ""
+            var agentAnswer = ""
             val steps = if (onlineAiAllowed) {
-                dao.updateTask(taskId, "در حال برنامه‌ریزی هوشمند", "با رضایت ثبت‌شده، دستور برای ساخت نقشه به سرویس انتخاب‌شده ارسال می‌شود.")
+                dao.updateTask(taskId, "در حال اجرای عامل هوشمند", "موتور تصمیم‌گیری و ابزارهای مجاز در حال اجرا هستند.")
                 onlineAiAttempted = true
                 try {
-                    val planner: AiPlanner = CompatibleAiClient(applicationContext)
-                    planner.createTaskPlan(task.instruction).also { onlineAiUsed = true }
+                    val registry = AgentToolRegistry()
+                    AppWorkspaceTools(applicationContext).registerInto(registry)
+                    val engine = AgentEngine(
+                        brain = OpenAiToolCallingBrain(applicationContext, registry),
+                        tools = registry,
+                        checkpoints = AgentCheckpointStore(applicationContext),
+                        maxSteps = 12,
+                        maxRetries = 1
+                    )
+                    val report = engine.run(taskId, task.instruction)
+                    when (report.status) {
+                        AgentRunStatus.COMPLETED -> {
+                            onlineAiUsed = true
+                            agentAnswer = report.answer
+                            report.observations.map { observation ->
+                                "ابزار ${observation.toolName}: ${if (observation.verified) "خروجی تأییدشده" else "خروجی نیازمند بررسی"}"
+                            }.ifEmpty { listOf("تحلیل و پاسخ عامل هوشمند") } + "پاسخ نهایی عامل"
+                        }
+                        AgentRunStatus.AWAITING_APPROVAL -> {
+                            aiFallbackNote = "عامل برای اجرای ابزار ${report.pendingTool} به تأیید کاربر نیاز دارد؛ این نسخه هنوز رابط تأیید و ادامه را ارائه نمی‌کند."
+                            createLocalPlan(task.instruction)
+                        }
+                        AgentRunStatus.STEP_LIMIT -> {
+                            aiFallbackNote = report.error ?: "عامل به سقف مراحل رسید؛ نقطه بازیابی ذخیره شده است."
+                            report.observations.map { "اجرای ابزار: ${it.toolName}" }.ifEmpty { createLocalPlan(task.instruction) }
+                        }
+                        AgentRunStatus.FAILED -> {
+                            aiFallbackNote = "اجرای عامل هوشمند ناموفق بود: ${report.error ?: "خطای نامشخص"}."
+                            createLocalPlan(task.instruction)
+                        }
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
-                    aiFallbackNote = "ارتباط با هوش مصنوعی آنلاین موفق نشد؛ برنامه‌ریز محلی جایگزین شد. علت: ${error.localizedMessage ?: "خطای ارتباط"}."
+                    aiFallbackNote = "اجرای عامل هوشمند ناموفق بود؛ برنامه‌ریز محلی جایگزین شد. علت: ${error.localizedMessage ?: "خطای ارتباط"}."
                     createLocalPlan(task.instruction)
                 }
             } else {
@@ -84,7 +118,8 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                     }
                     isResearchStep && researchResults.isNotEmpty() -> researchResults.joinToString("\n\n") { "[${it.provider}] ${it.title}\n${it.extract}\n${it.url}" }
                     isResearchStep -> "این مرحله اجرا شد اما نتیجه قابل دریافت نبود."
-                    onlineAiUsed -> "این مرحله توسط مدل هوش مصنوعی پیشنهاد شده؛ اجرای ابزارهای عملیاتی دیگر هنوز جداگانه لازم است."
+                    onlineAiUsed && title == "پاسخ نهایی عامل" -> agentAnswer.take(6000)
+                    onlineAiUsed -> "این مرحله توسط عامل اجرا شده است؛ جزئیات خروجی در همین گزارش ثبت شده است."
                     else -> "این مرحله محلی و پیشنهادی است؛ ابزارهای عملیاتی دیگر هنوز متصل نیستند."
                 }
                 TaskStep(
@@ -107,7 +142,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val providers = researchResults.map { it.provider }.distinct()
             val researchNote = if (!researchRequested) "" else if (researchResults.isNotEmpty()) " ${researchResults.size} نتیجه از منابع عمومی (${providers.joinToString("، ")}) دریافت شد؛ پیوندها در جزئیات مراحل ثبت شده‌اند." else " جست‌وجوی منابع عمومی به نتیجه نرسید."
             val finalStatus = if (researchRequested && researchResults.isEmpty()) "نقشه آماده؛ جست‌وجو ناموفق" else "نقشه آماده است"
-            dao.updateTask(taskId, finalStatus, "نقشه با $source ساخته شد. $aiFallbackNote$researchNote$attachmentNote این نسخه فقط فایل‌های انتخاب‌شده TXT، Markdown، DOCX و PDF متنی را محلی می‌خواند و هنوز عملیات عمومی گوشی را خودکار انجام نمی‌دهد.$privacyNote")
+            dao.updateTask(taskId, finalStatus, "نتیجه با $source تهیه شد. $aiFallbackNote$researchNote$attachmentNote ابزارهای عامل در این نسخه به workspace خصوصی برنامه محدودند؛ دسترسی عمومی به فایل‌های مشترک گوشی یا کنترل برنامه‌های دیگر فعال نشده است.$privacyNote")
             TaskNotifier.show(applicationContext, taskId, if (researchRequested && researchResults.isEmpty()) "وظیفه با محدودیت تکمیل شد" else "وظیفه به‌روزرسانی شد", "برای مشاهده نقشه و منابع به بزغاله برگرد.", !(researchRequested && researchResults.isEmpty()))
             Result.success()
         } catch (cancelled: CancellationException) {
