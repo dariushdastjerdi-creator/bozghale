@@ -32,7 +32,11 @@ class GitHubTools(context: Context) {
             val stream = if (status in 200..299) c.inputStream else c.errorStream
             val raw = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText().take(500000) }.orEmpty()
             if (status !in 200..299) error("GitHub API ($status): ${raw.take(700)}")
-            return if (raw.isBlank()) JSONObject().put("status", status) else JSONObject(raw)
+            return when {
+                raw.isBlank() -> JSONObject().put("status", status)
+                raw.trimStart().startsWith("[") -> JSONObject().put("_items", org.json.JSONArray(raw))
+                else -> JSONObject(raw)
+            }
         } finally { c.disconnect() }
     }
 
@@ -58,6 +62,56 @@ class GitHubTools(context: Context) {
                 val bytes=Base64.getMimeDecoder().decode(obj.getString("content"))
                 require(bytes.size<=300000) { "فایل بزرگ‌تر از سقف 300 کیلوبایت است." }
                 AgentToolResult(String(bytes,Charsets.UTF_8),true,JSONObject().put("sha",obj.optString("sha")))
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                "github_search_code",
+                "در کد مخزن GitHub جست‌وجو می‌کند و مسیر فایل‌ها و قطعه‌های منطبق را برمی‌گرداند.",
+                parametersJson = """{"type":"object","properties":{"repository":{"type":"string","description":"owner/repo"},"query":{"type":"string","description":"عبارت جست‌وجوی کد"}},"required":["repository","query"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject) = withContext(Dispatchers.IO) {
+                val repo = arguments.getString("repository")
+                val query = arguments.getString("query").trim().take(180)
+                require(repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")) && query.isNotBlank())
+                val encoded = java.net.URLEncoder.encode("$query repo:$repo", "UTF-8")
+                val result = request("GET", "/search/code?q=$encoded&per_page=10")
+                AgentToolResult(result.toString().take(20000), true)
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                "github_list_branches",
+                "شاخه‌های مخزن GitHub و SHA آخرین commit هر شاخه را فهرست می‌کند.",
+                parametersJson = """{"type":"object","properties":{"repository":{"type":"string"}},"required":["repository"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject) = withContext(Dispatchers.IO) {
+                val repo = arguments.getString("repository")
+                require(repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
+                val result = request("GET", "/repos/$repo/branches?per_page=100")
+                AgentToolResult(result.optJSONArray("_items")?.toString() ?: "[]", true)
+            }
+        })
+        registry.register(object : AgentTool {
+            override val spec = AgentToolSpec(
+                "github_create_branch",
+                "از شاخه یا commit موجود یک شاخه جدید می‌سازد. تغییر مخزن است و نیازمند تأیید کاربر است.",
+                true,
+                """{"type":"object","properties":{"repository":{"type":"string"},"branch":{"type":"string","description":"نام شاخه جدید"},"from_ref":{"type":"string","description":"شاخه یا commit مبنا؛ پیش‌فرض main"}},"required":["repository","branch"],"additionalProperties":false}"""
+            )
+            override suspend fun execute(arguments: JSONObject) = withContext(Dispatchers.IO) {
+                val repo = arguments.getString("repository")
+                val branch = arguments.getString("branch").trim()
+                val base = arguments.optString("from_ref").ifBlank { "main" }
+                require(repo.matches(Regex("[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")))
+                require(branch.matches(Regex("[A-Za-z0-9._/-]{1,120}")) && !branch.startsWith("/") && !branch.endsWith("/") && !branch.contains(".."))
+                require(base.matches(Regex("[A-Za-z0-9_.-]{1,120}")))
+                val source = request("GET", "/repos/$repo/commits/" + java.net.URLEncoder.encode(base, "UTF-8"))
+                val sha = source.optString("sha").takeIf { it.matches(Regex("[a-fA-F0-9]{40}")) }
+                    ?: error("SHA شاخه مبنا دریافت نشد.")
+                val body = JSONObject().put("ref", "refs/heads/$branch").put("sha", sha)
+                val result = request("POST", "/repos/$repo/git/refs", body)
+                AgentToolResult("شاخه ساخته شد: $branch (مبنا: $base، SHA: $sha)", true, result)
             }
         })
         registry.register(object : AgentTool {
