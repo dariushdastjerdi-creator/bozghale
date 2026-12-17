@@ -2,7 +2,7 @@
 name: Build Bozghale Android APK
 
 concurrency:
-  group: bozghale-android-build
+  group: bozghale-android-build-v2
   cancel-in-progress: true
 
 on:
