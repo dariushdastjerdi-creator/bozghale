@@ -96,6 +96,15 @@ class OpenJarvisTools(context: Context) {
             "عامل‌های ثبت‌شده و عامل‌های در حال اجرا روی سرور OpenJarvis را فهرست می‌کند.",
             method = "GET", path = { "/v1/agents" })
 
+        register(registry, "openjarvis_list_skills",
+            "مهارت‌های نصب‌شده و ثبت‌شده در سرور OpenJarvis را فهرست می‌کند.",
+            method = "GET", path = { "/v1/skills" })
+
+        register(registry, "openjarvis_list_sessions",
+            "نشست‌های اخیر عامل‌ها در OpenJarvis را فهرست می‌کند.",
+            """{"type":"object","properties":{"limit":{"type":"integer","minimum":1,"maximum":100}},"additionalProperties":false}""",
+            method = "GET", path = { "/v1/sessions?limit=${it.optInt("limit", 20).coerceIn(1, 100)}" })
+
         register(registry, "openjarvis_list_channels",
             "وضعیت کانال‌های پیام‌رسان پیکربندی‌شده در OpenJarvis را می‌خواند.",
             method = "GET", path = { "/v1/channels/status" })
