@@ -117,6 +117,7 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
                                     }
                                 }
                                 "open_uncensored_ilm" -> "بازکردن https://uncensored-ilm.vercel.app در مرورگر گوشی"
+                                "openjarvis_run_agent_task" -> "واگذاری به عامل راه دور OpenJarvis با مدل ${pendingArgs.optString("model")}: ${pendingArgs.optString("task").take(260)}"
                                 "openjarvis_store_memory" -> "ذخیره در حافظه پایدار OpenJarvis: ${pendingArgs.optString("content").take(240)}"
                                 "openjarvis_create_agent" -> "ساخت عامل OpenJarvis از نوع: ${pendingArgs.optString("agent_type")}"
                                 "openjarvis_message_agent" -> "ارسال پیام به عامل OpenJarvis: ${pendingArgs.optString("agent_id")}؛ متن: ${pendingArgs.optString("message").take(200)}"
