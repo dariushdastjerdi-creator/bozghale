@@ -49,6 +49,6 @@ class AssistantSettings(context: Context) {
     private fun apiKeyFor(endpoint: String): String? {
         val normalized = endpoint.trimEnd('/')
         return vault.readApiKey(normalized) ?:
-            if (prefs.getString("legacy_key_endpoint", null) == normalized) vault.readApiKey() else null
+            if (prefs.getString("legacy_key_endpoint", normalized) == normalized) vault.readApiKey() else null
     }
 }
