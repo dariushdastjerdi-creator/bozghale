@@ -24,7 +24,7 @@ class PhoneControlTools(context: Context) {
                     ?: error("برنامه نصب نیست یا نقطه ورود قابل اجرا ندارد: $packageName")
                 launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 context.startActivity(launch)
-                return AgentToolResult("درخواست بازکردن برنامه $packageName به اندروید ارسال شد.", verified = true)
+                return AgentToolResult("درخواست بازکردن برنامه $packageName به اندروید ارسال شد؛ نمایش واقعی برنامه روی صفحه باید بررسی شود.", verified = false)
             }
         })
         registry.register(object : AgentTool {
@@ -35,7 +35,7 @@ class PhoneControlTools(context: Context) {
                 parametersJson = """{"type":"object","properties":{"text":{"type":"string","description":"متن دقیق دکمه یا عنصر قابل‌مشاهده"}},"required":["text"],"additionalProperties":false}"""
             )
             override suspend fun execute(arguments: JSONObject): AgentToolResult =
-                AgentToolResult(PhoneControlAccessibilityService.executeApproved("tap_visible_text", arguments), verified = true)
+                AgentToolResult(PhoneControlAccessibilityService.executeApproved("tap_visible_text", arguments), verified = false)
         })
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
@@ -45,7 +45,7 @@ class PhoneControlTools(context: Context) {
                 parametersJson = """{"type":"object","properties":{"text":{"type":"string","description":"متن موردنظر برای ورود در کادر فعال"}},"required":["text"],"additionalProperties":false}"""
             )
             override suspend fun execute(arguments: JSONObject): AgentToolResult =
-                AgentToolResult(PhoneControlAccessibilityService.executeApproved("enter_text", arguments), verified = true)
+                AgentToolResult(PhoneControlAccessibilityService.executeApproved("enter_text", arguments), verified = false)
         })
         registry.register(object : AgentTool {
             override val spec = AgentToolSpec(
@@ -55,7 +55,7 @@ class PhoneControlTools(context: Context) {
                 parametersJson = """{"type":"object","properties":{"direction":{"type":"string","enum":["forward","backward"]}},"required":["direction"],"additionalProperties":false}"""
             )
             override suspend fun execute(arguments: JSONObject): AgentToolResult =
-                AgentToolResult(PhoneControlAccessibilityService.executeApproved("scroll_screen", arguments), verified = true)
+                AgentToolResult(PhoneControlAccessibilityService.executeApproved("scroll_screen", arguments), verified = false)
         })
     }
 }
