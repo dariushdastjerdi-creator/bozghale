@@ -179,9 +179,29 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             // users no longer need to include the words "search" or "research".
             val researchRequested = !isDeviceAction && task.instruction.trim().length >= 3
             val researchResults = if (researchRequested && !isStopped) {
-                dao.updateTask(taskId, "در حال جست‌وجوی وب", "در حال جست‌وجوی ویکی‌پدیا، ویکی‌داده و پایگاه مقالات Crossref. فقط عبارت جست‌وجو ارسال می‌شود؛ فایل یا اطلاعات خصوصی ارسال نمی‌شود.")
+                dao.updateTask(taskId, "در حال جست‌وجوی وب", "در حال جست‌وجوی عمومی وب با DuckDuckGo. فقط عبارت جست‌وجو ارسال می‌شود؛ فایل یا اطلاعات خصوصی ارسال نمی‌شود.")
                 try {
-                    MultiSourceResearchClient().search(extractSearchQuery(task.instruction))
+                    // Search works even when no AI API key is configured.
+                    // Use the same public-web search tool exposed to the autonomous agent.
+                    val webRegistry = AgentToolRegistry().also { WebResearchTools().registerInto(it) }
+                    val searchTool = requireNotNull(webRegistry.find("search_web"))
+                    val searchOutput = searchTool.execute(
+                        org.json.JSONObject()
+                            .put("query", extractSearchQuery(task.instruction))
+                            .put("limit", 8)
+                    ).output
+                    val rows = org.json.JSONArray(searchOutput)
+                    (0 until rows.length()).mapNotNull { index ->
+                        val row = rows.optJSONObject(index) ?: return@mapNotNull null
+                        val title = row.optString("title").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                        val url = row.optString("url").takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+                        MultiSourceResearchClient.Source(
+                            provider = "DuckDuckGo",
+                            title = title,
+                            extract = row.optString("snippet"),
+                            url = url
+                        )
+                    }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (error: Exception) {
