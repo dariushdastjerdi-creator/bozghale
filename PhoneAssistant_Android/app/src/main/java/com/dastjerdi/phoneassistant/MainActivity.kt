@@ -725,6 +725,7 @@ private fun TaskCard(task: AssistantTask, onCancel: (String) -> Unit, onApprove:
         }
     }
 }
+}
 
 
 @Composable
