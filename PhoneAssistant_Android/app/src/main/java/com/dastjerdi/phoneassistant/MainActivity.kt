@@ -552,11 +552,18 @@ private fun AiSettingsDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("سرویس سازگار با API استاندارد OpenAI. HTTPS برای سرورهای بیرونی و HTTP فقط برای 127.0.0.1 همین گوشی مجاز است. ارسال فایل‌ها رضایت جداگانه می‌خواهد.", style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = {
+                    endpoint = "https://openrouter.ai/api/v1"
+                    model = "openrouter/free"
+                    apiKey = ""
+                    connectionTestResult = null
+                }, modifier = Modifier.fillMaxWidth()) { Text("اتصال هوشمند به مدل‌های رایگان (پیشنهادی)") }
+                Text("OpenRouter مدل‌های رایگانِ در دسترس را برای هر درخواست به‌صورت خودکار انتخاب می‌کند؛ برای ابزارهای عامل نیز مدل سازگار را برمی‌گزیند. فقط یک کلید OpenRouter لازم است. ساخت کلید: https://openrouter.ai/keys", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                OutlinedButton(onClick = {
                     endpoint = "https://freemodel.in/v1"
                     model = "deepseek-v4.1-flash-1017"
                     apiKey = ""
-                }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم سریع FreeModel") }
-                Text("FreeModel از API سازگار با OpenAI استفاده می‌کند. نشانی و مدل رایگان به‌صورت خودکار تنظیم شده‌اند؛ کلید fm_ خودت را در کادر پایین وارد کن.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    connectionTestResult = null
+                }, modifier = Modifier.fillMaxWidth()) { Text("تنظیم جایگزین FreeModel") }
                 OutlinedTextField(value = endpoint, onValueChange = { endpoint = it }, label = { Text("نشانی پایه یا کامل API") }, singleLine = true)
                 OutlinedTextField(value = model, onValueChange = { model = it }, label = { Text("نام مدل") }, singleLine = true)
                 OutlinedTextField(value = apiKey, onValueChange = { apiKey = it }, label = { Text("کلید API این ارائه‌دهنده (خالی = حفظ کلید ذخیره‌شده همین ارائه‌دهنده)") }, singleLine = true, visualTransformation = PasswordVisualTransformation())
