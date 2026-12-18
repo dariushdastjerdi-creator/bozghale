@@ -173,7 +173,11 @@ class TaskWorker(context: Context, params: WorkerParameters) : CoroutineWorker(c
             }
             if (isStopped) return@withContext Result.failure()
             dao.deleteSteps(taskId)
-            val researchRequested = listOf("تحقیق", "جستجو", "جست‌وجو", "منابع", "بررسی وب", "research", "search").any(task.instruction.lowercase()::contains)
+            val normalizedInstruction = task.instruction.lowercase()
+            val isDeviceAction = listOf("باز کن", "بازکردن", "حذف کن", "پاک کن", "ذخیره کن", "ارسال کن", "پیام بده", "روی گوشی", "فایل‌های", "فایل ها", "کنترل گوشی", "open app", "delete file", "save file").any(normalizedInstruction::contains)
+            // Ordinary questions now trigger a real public-web lookup automatically;
+            // users no longer need to include the words "search" or "research".
+            val researchRequested = !isDeviceAction && task.instruction.trim().length >= 3
             val researchResults = if (researchRequested && !isStopped) {
                 dao.updateTask(taskId, "در حال جست‌وجوی وب", "در حال جست‌وجوی ویکی‌پدیا، ویکی‌داده و پایگاه مقالات Crossref. فقط عبارت جست‌وجو ارسال می‌شود؛ فایل یا اطلاعات خصوصی ارسال نمی‌شود.")
                 try {
