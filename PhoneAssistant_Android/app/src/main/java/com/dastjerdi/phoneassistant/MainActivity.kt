@@ -692,14 +692,7 @@ private fun TaskCard(task: AssistantTask, onCancel: (String) -> Unit, onApprove:
                 }
                 if (task.detail.isNotBlank()) {
                     Text(task.detail, color = Color(0xFFE5EAF0), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = {
-                        val engine = TextToSpeech(context) { status ->
-                            if (status == TextToSpeech.SUCCESS) {
-                                runCatching { engine.language = Locale("fa", "IR") }
-                                engine.speak(task.detail, TextToSpeech.QUEUE_FLUSH, null, "bozghale_${task.id}")
-                            }
-                        }
-                    }) { Text("🔊 خواندن پاسخ") }
+                    SpeakButton(task.detail)
                 }
             if (task.status == "در انتظار تأیید کاربر") {
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -731,4 +724,30 @@ private fun TaskCard(task: AssistantTask, onCancel: (String) -> Unit, onApprove:
             }
         }
     }
+}
+
+
+@Composable
+private fun SpeakButton(text: String) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var engine by remember { mutableStateOf<TextToSpeech?>(null) }
+    DisposableEffect(context) {
+        val speaker = TextToSpeech(context) { }
+        engine = speaker
+        onDispose {
+            speaker.stop()
+            speaker.shutdown()
+            engine = null
+        }
+    }
+    TextButton(onClick = {
+        engine?.let { speaker ->
+            val language = speaker.setLanguage(Locale("fa", "IR"))
+            if (language >= TextToSpeech.LANG_AVAILABLE) {
+                speaker.speak(text, TextToSpeech.QUEUE_FLUSH, null, "bozghale_reply")
+            } else {
+                Toast.makeText(context, "صدای فارسی در موتور گفتار گوشی نصب نیست.", Toast.LENGTH_LONG).show()
+            }
+        }
+    }) { Text("🔊 خواندن پاسخ") }
 }
